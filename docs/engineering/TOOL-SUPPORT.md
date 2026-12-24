@@ -238,6 +238,17 @@ Ask agent “Set up approved CM project and sync the approved RFC backlog in Jir
 Agent applies approved batch through supported MCP tools or REST: validate IDs, project, issue type/field metadata, ADF description for REST v3, parent epic first, children next, then links. See docs/product/JIRA-AUTOMATION.md. Reconcile by stable label/external ID, record returned keys/check outcomes. The validator is local; no generic live sync script is claimed (tenant-specific workflows/fields and auth need first integration exercise). Never create invented keys.
 
 ## 7. GitHub Actions and GHAS per repo
+### 7.0 Automate repository administration from macOS
+
+GitHub MCP does not provide repository administration writes. Use the authenticated local GitHub CLI via the reviewed `scripts/setup-github-security.py` helper for a public synthetic solo sandbox. It refuses private repositories, forks, non-main defaults and insufficient admin access; it never changes visibility, adds bypass actors, enables paid/AI account features or merges. Corporate/private repositories need their separately approved security configuration and approval rules.
+
+1. Verify `gh auth status --hostname github.com`, repo ownership and visibility. Never paste tokens into an agent. Run plan-only first:
+   ```bash
+   python3 scripts/setup-github-security.py --repo OWNER/REPO
+   ```
+2. Review the exact API operations and manual items. If a new repository has no advanced CodeQL configuration, explicitly add `--enable-codeql` to the plan. Independently verify CodeQL results after setup (configuration can be asynchronous). After the first successful Level 0 PR, add `--ci-sha FULL_PR_HEAD_SHA` to plan the initial ruleset using observed successful check names; existing rulesets are preserved and require manual review.
+3. Human approves the displayed SHA256; repeat the exact plan options with `--apply PLAN_SHA256`. The script re-reads state, rejects a changed plan, applies only necessary API writes, and re-reads settings afterwards. On any failure, inspect actual state and re-plan; do not blindly retry. Record results and remaining manual gates. The helper covers secret scanning/push protection, Dependabot alerts/security updates, default read-only Actions permissions, optional CodeQL default setup, and initial Level 0 ruleset. It deliberately does not overwrite existing rulesets or advanced scanning; verify dependency graph, code scanning merge protection, Actions allowlist, AI/agent app installation and scan evidence manually. See 7.1–7.3.
+
 ### 7.1 Enable GHAS and repository security (admin, once per repo)
 
 Verify owner/repo, human admin authorisation, visibility and entitlements. Use GitHub UI or an explicitly authorised gh REST operation; tested ChatGPT connector does not expose these admin settings. No new billing or permission grants without approval. Public learning repos contain synthetic data only.

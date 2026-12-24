@@ -5,6 +5,8 @@ Source revision: exported snapshot (no Git commit available; human review requir
 
 2026-12-24: reviewed progressive CI/GHAS standards update; unchanged imported-file hashes preserved. Verify the source was reviewed/approved before use. Record the approved remote repository/tag in the project PR if available. The hashes identify exact imported bytes; they are not a signature.
 
+2026-12-24: proposed model-routing and GitHub setup guidance update (PR #5); human review required before adoption.
+
 | Imported project path | Source filename | SHA-256 |
 |---|---|---|
 | `.agents/skills/product-discovery/SKILL.md` | `product-discovery.skill.md` | `385701927f7db3c11f66988c6b99d385ffc306519beb3db250049d6b858192bd` |
@@ -18,7 +20,7 @@ Source revision: exported snapshot (no Git commit available; human review requir
 | `.claude/skills/solution-design/SKILL.md` | `solution-design.skill.md` | `2457ad05f843480ec793af9b723c02d6fcf57ba4d5afa40dcce3aabb5c037589` |
 | `.claude/skills/solution-rfc/SKILL.md` | `solution-rfc.skill.md` | `f3e977d04a6110457bbe60335d1413564159d3067960ed50565e6f6d0499d5e9` |
 | `.claude/skills/working-backwards/SKILL.md` | `working-backwards.skill.md` | `820be7ad571e760a0f5d4407dfd2f0ee7bf6af8bee5c63c14125b67f70bbaee4` |
-| `AGENTS.md` | `AGENTS.md` | `879bb6312b6935e171077d8af9070e2c682146245f40d2f8ab7feadd6312ec3f` |
+| `AGENTS.md` | `AGENTS.md` | `9c2e746d343f9697d81124b6f00cbc8df402b7993c33a6e5dee62e4eacad6a8b` |
 | `CLAUDE.md` | `CLAUDE.md` | `b20ff9a0cbbc3b0753ab9b1574b7d189f55f8806d91c68c7a09ebe5e7f1f7a70` |
 | `docs/engineering/AGENT-WORKFLOW.md` | `AGENT-WORKFLOW.md` | `6b7697c51d35c755f6f182ac48e18d552b4b5dfb81a345314633772ac0f560e9` |
 | `docs/engineering/CODING-STANDARDS.md` | `CODING-STANDARDS.md` | `5cbb7c1bdccecae7bd528cd34c3bab939a3ce99ffa5722dc374ff064b0543259` |
@@ -27,4 +29,4 @@ Source revision: exported snapshot (no Git commit available; human review requir
 | `docs/engineering/ENGINEERING-STACK.md` | `ENGINEERING-STACK.md` | `89a047ca6eed63ea3a6a6dcfc627efa9758674174462c07d6c095bc58daea5df` |
 | `docs/engineering/LEARNING-ACTIONS.md` | `LEARNING-ACTIONS.md` | `cc4890a1cb7e235a7d3c9348cc8f2289f4175f2f6b45414977e9ee3bd72eedc3` |
 | `docs/engineering/SECURITY-PRACTICE.md` | `SECURITY-PRACTICE.md` | `1159d33fe9962252a6a718f5e01b914144ded11f28d5c0f851fa9017e8f1b755` |
-| `docs/engineering/TOOL-SUPPORT.md` | `TOOL-SUPPORT.md` | `22ab174229b6dbef11ec21aa81f6847764efd8c9f1f5a1d2c27e6e51e10ea8de` |
+| `docs/engineering/TOOL-SUPPORT.md` | `TOOL-SUPPORT.md` | `1f2025973879f3b8693240a8de8ead754d4080362bd8f5486bbe0d2540ffbf46` |
