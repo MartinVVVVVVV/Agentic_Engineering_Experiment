@@ -13,6 +13,8 @@ In the public repository, navigate to Settings → Security and quality → Adva
 
 Public repositories have access to core GitHub security capabilities without purchasing the private-repo add-ons. Actual permissions/features depend on account, language and repository settings. Never assume defaults are active. See official references.
 
+For step-by-step UI setup and phased activation see TOOL-SUPPORT.md section 7 and ENGINEERING-STACK.md section 2.7.3. Enable repository-level protection at L0; verify actual CodeQL and dependency-review runs as supported languages/dependencies appear, then enforce observed check names and severity rules. AI security features are optional and advisory; confirm their scope and approvals.
+
 ## 2. Complementary controls and timing
 
 | Tool | Where/when | Coverage and proposed gate |

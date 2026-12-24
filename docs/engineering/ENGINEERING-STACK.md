@@ -184,6 +184,21 @@ Every implementation or remediation PR must leave an auditable, useful record of
 
 **Security and retention:** sanitise logs at source; never commit or post secrets, customer/contract/payment data, restricted source, sensitive prompts, raw exploit details or confidential traces. No confidential evidence in public repositories. GitHub PR notes and artifacts are not a secret store; use restricted incident/evidence storage, safe references, approved retention and least privilege. Preserve relevant failing and passing records within policy, not indefinite raw log dumps. Do not send sensitive findings to unapproved agents/tools. All records and prevention changes follow review/authorisation rules; no self-approval, risk acceptance, bypass or unapproved policy weakening.
 
+### 2.7.3 Progressive CI/CD activation — capability-driven gates
+
+The Full engineering profile applies from project setup; CI depth grows with implemented capabilities, not elapsed time, number of stories or a relaxed security profile. Use the following default progression (project-specific choices and additional risk gates require human approval). A first implementation PR must bring the tests/checks applicable to that change; never wait until the end of development to add integration/security tests.
+
+| Level | Activation trigger | Required gates / work |
+|---|---|---|
+| L0 — Repository foundation | Scaffold exists, no application code | Enable GHAS settings, dependency review PR check (reviewed SHA), protected main / PR-only, read-only Actions token, appropriate repository/script/config validation. Observe actual results before requiring named checks. CodeQL only for supported present languages; confirm first scan. No empty application test/coverage jobs. |
+| L1 — First executable application component / story | Before merging first code in each frontend/backend component | L0 + approved manifests and lockfiles, reproducible install, lint/format/type checks as applicable, TDD and actual unit tests with 80% default coverage, executable BDD acceptance at selected layer, reproducible build, dependency checks and CodeQL for introduced supported languages. Add each component independently. |
+| L2 — Real integrations / critical journeys | Before merging the first DB, queue, third-party API, service contract, cross-component journey or AI feature affected by these risks | Keep L0/L1; add relevant integration using Testcontainers for containerisable dependencies, contract tests for interfaces, critical E2E flows and offline AI evaluations where applicable; test failure/timeout/auth/data boundaries. Add risk-based k6 smoke and complementary image/IaC checks when applicable. Do not defer a relevant integration until later levels. |
+| L3 — Deployable release | Before first pre-prod deployment and promotion to production | All applicable prior gates + verified immutable artifact, artifact/image/IaC scan as applicable, separate CD on trusted refs with AWS OIDC least privilege, protected environment and human approval, real pre-prod smoke/integration/critical E2E, k6 agreed thresholds, applicable live AI safety/quality evaluation, rollback and monitoring verification. No deployment credentials on untrusted PRs. |
+
+Implementation: treat the inactive comprehensive ci.yml.template as a menu/master reference, not a file to blindly activate. Maintain actual workflow YAML under .github/workflows via reviewed setup/feature PRs. Start with a small real L0 workflow; add jobs at the first trigger, validate locked dependencies and real test commands locally, run the PR, then have an authorised human update branch rulesets to require the observed, unique check names. Use a stable mandatory aggregate gate if needed, explicitly validate expected component/job applicability and fail on missing, cancelled, unexpectedly skipped or failed required results; do not rely on skipped jobs being a blocking check. Avoid path filters on an entire required workflow that could leave checks pending. Never use dummy green tests, empty coverage or continue-on-error as substitutes. For new gates, verify a deliberately failing safe PR is blocked and then resolve it before merge. Keep existing gates active; no bypass or weakening to pass.
+
+Record current level per component, next trigger, required checks, applicability rationale, owner, evidence and ruleset status in docs/testing/TESTING-STRATEGY.md (CI gate register). A genuinely not-yet-applicable gate is not a pass or a temporary waiver. Reassess at each RFC/solution design and story readiness; agent flags a new trigger and includes the required gate in the story or prerequisite setup PR. See TOOL-SUPPORT.md section 7 for administration and SECURITY-PRACTICE.md for security thresholds.
+
 ### 2.8 Repository organisation and evidence
 
 ```text
@@ -380,7 +395,7 @@ Track implementation status with this checklist; do not mark completed until act
 - [ ] Configure main branch ruleset: require pull requests and protect against unauthorised direct/force pushes.
 - [ ] Require relevant CI status checks and code scanning results/merge protection; check severities and applicable secret protection. Demonstrate failed required check blocks merge; retain human approval and no agent bypass.
 
-Use SECURITY-PRACTICE.md for practical scanner adoption and verification. Actual configuration remains unverified; no checkbox is evidence until implemented. Record safe evidence links, status, exceptions and date; public artifacts/logs must remain sanitised.
+Use TOOL-SUPPORT.md section 7 for step-by-step GitHub setup and SECURITY-PRACTICE.md for practical scanner adoption and verification; use section 2.7.3 to add required checks progressively. Actual configuration remains unverified; no checkbox is evidence until implemented. Record safe evidence links, status, exceptions and date; public artifacts/logs must remain sanitised.
 
 ## 3.2 GitHub and Jira integration (agreed)
 
