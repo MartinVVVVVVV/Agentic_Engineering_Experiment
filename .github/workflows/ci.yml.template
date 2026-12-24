@@ -1,5 +1,6 @@
 # TEMPLATE ONLY. Replace all full SHA/version placeholders with reviewed immutable values.
-# Configure actual test scripts, real tests, coverage and required PR gates before renaming.
+# Comprehensive reference only: add real jobs progressively per ENGINEERING-STACK.md 2.7.3.
+# Do not blindly rename; configure actual scripts, tests, coverage and required PR gates.
 name: Quality CI
 on:
   pull_request:

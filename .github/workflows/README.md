@@ -1,10 +1,5 @@
 # GitHub Actions (not configured)
 
-Add reviewed CI/CD and applicable GHAS workflow definitions after selecting the
-language and locked dependencies. Required checks: lint, type/format if adopted,
-unit tests + approved coverage, applicable BDD/integration, build and security.
-Add risk-based E2E/k6 and retained test artifacts. Pin approved actions to verified
-full commit SHAs; least privilege. Confirm rulesets and entitlements in GitHub.
-No workflow YAML is generated until actual commands and checks are known.
+Follow docs/engineering/ENGINEERING-STACK.md section 2.7.3 and TOOL-SUPPORT.md section 7. Start with L0 repository validation, GHAS and dependency-review; add L1 actual lint/type/format/unit/coverage/BDD/build per component, L2 integration/Testcontainers, contracts, critical E2E and AI checks when relevant, L3 release/CD and pre-prod validation. Add applicable gates before the first affected story merges. Maintain the gate register in docs/testing/TESTING-STRATEGY.md and protect main with observed required checks. Pin approved action SHAs; least privilege.
 
-ci.yml.template is a deliberately inactive quality workflow. Verify exact pinned action SHA/version, actual checks/scripts, applicability and GHAS settings, then activate via reviewed setup PR. Missing or failed required results block merge. See TOOL-SUPPORT.md.
+ci.yml.template is a deliberately inactive comprehensive reference. Copy only applicable real jobs into reviewed workflow YAML progressively; do not activate unresolved placeholders or dummy pass checks. Required checks missing, cancelled, unexpectedly skipped or failed block merge.

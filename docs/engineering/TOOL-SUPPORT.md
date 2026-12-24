@@ -1,5 +1,5 @@
 # Tool support / setup README
-One-time Mac and account setup; then repeatable bootstrap per project. No credentials, real contracts or restricted FS content in public repositories or unapproved AI clients. These are setup instructions; accounts, entitlements, integrations and package versions have not been configured or live-tested.
+One-time Mac and account setup; then repeatable bootstrap per project. No credentials, real contracts or restricted FS content in public repositories or unapproved AI clients. These are setup instructions; verify each account, entitlement, integration and package version independently. The initial synthetic E2E repository was provisioned and opened in VS Code (user-confirmed); this does not establish that local push, agent access or security checks work.
 
 ## 1. Mac and standards repository
 
@@ -10,6 +10,7 @@ One-time Mac and account setup; then repeatable bootstrap per project. No creden
 | Connection | Initial route | Authority |
 |---|---|---|
 | ChatGPT browser → GitHub and Jira | Existing user-reported connectors; verify each | ChatGPT account/workspace, independent of local agents |
+| VS Code → GitHub | Built-in Git and GitHub sign-in; clone approved repo locally | GitHub identity, credential helper and repository access |
 | VS Code → coding agents | Official extensions + standalone CLIs | Local agent accounts and sandbox settings |
 | Codex and Claude → GitHub | Native Git + authenticated gh; optional official MCP later | GitHub scoped identity, repo rulesets |
 | Codex and Claude → Jira | Official Atlassian Rovo MCP, OAuth | Jira site/project permission and tool approval |
@@ -70,6 +71,31 @@ gh repo view OWNER/REPO --json nameWithOwner,url
 git ls-remote --heads https://github.com/OWNER/REPO.git
 ```
 Choose correct account/SSO and HTTPS or organisation-approved SSH alternative. Use secure OS-backed storage; check auth status, avoid --insecure-storage, token dumps and credentials in prompts. Git and gh inherit the logged-in user's permissions; no broad admin scopes, use a dedicated least-privileged identity when required, review rulesets/protections and actual account access. Verify inside Codex (read-only prompt: “Retrieve approved OWNER/REPO metadata via gh, then show current branch; no push or writes”). Network/sandbox escalation is separate from permission to mutate. gh is sufficient for both local agents; no duplicate GitHub MCP requirement. For approved operations: git fetch, gh pr view, gh pr checks, gh run view; draft PR/push only after target/scope approval. Never merge or bypass rules.
+
+#### 1.3.1 Connect VS Code to GitHub and open a local project (once per Mac/account; clone per project)
+
+1. Install/verify Git on the Mac (section 1.1). Open VS Code; via the Accounts icon or the GitHub sign-in prompt, authenticate with the approved GitHub account and complete SSO if required. Built-in Git/GitHub authentication is enough for cloning; the official GitHub Pull Requests and Issues extension is optional for PR/issue work. Review publisher and permissions before installing it.
+2. After the GitHub repository has been provisioned and verified (COMMANDS.md section 1.1), open the Command Palette (Cmd+Shift+P), select **Git: Clone**, then **Clone from GitHub** to browse/select the repository; alternatively paste its approved HTTPS clone URL. Confirm the account, exact OWNER/REPO and repository visibility. Choose a local parent folder on the Mac and open the resulting cloned project folder. If already cloned, use File → Open Folder rather than cloning a second time.
+3. Review Workspace Trust before trusting the repo; do not run scripts or activate tasks from an unreviewed checkout. A remote/virtual GitHub Repositories window is not a local checkout for running the agreed terminal/test workflow.
+4. In the integrated terminal (Terminal → New Terminal), verify the local repository, expected remote and checked-out branch:
+
+```bash
+pwd
+git rev-parse --show-toplevel
+git remote -v
+git branch --show-current
+git status --short
+git fetch origin
+git status -sb
+# If clean, on main and explicitly ready to update:
+# git pull --ff-only origin main
+```
+
+Expected: the approved repository is open as a local Git checkout, origin resolves to the correct owner/repo, branch is main for onboarding, and Source Control shows the repository. Fetch is read-only remotely; never push or synchronize accidentally. VS Code Sync may both pull and push, so use explicit fetch/pull and push approved feature branches only. Verify Git identity and gh authentication separately (section 1.3); signing into VS Code alone does not grant ChatGPT/Codex/Claude remote connector permissions, gh authentication or write permission. Open the Codex panel in the cloned project and run the read-only AGENTS.md smoke test in section 1.2.
+
+**E2E evidence (2026-12-24):** user confirmed the synthetic Agentic_Engineering_Experiment repository was opened from VS Code with GitHub connected. Local command outputs, push, PR and GHAS are not yet independently verified. Do not use real regulated/customer data.
+
+Reference: https://code.visualstudio.com/docs/sourcecontrol/repos-remotes and https://code.visualstudio.com/docs/sourcecontrol/github.
 
 ### 1.4 Step 3 — Jira via official Atlassian MCP
 
@@ -212,8 +238,37 @@ Ask agent “Set up approved CM project and sync the approved RFC backlog in Jir
 Agent applies approved batch through supported MCP tools or REST: validate IDs, project, issue type/field metadata, ADF description for REST v3, parent epic first, children next, then links. See docs/product/JIRA-AUTOMATION.md. Reconcile by stable label/external ID, record returned keys/check outcomes. The validator is local; no generic live sync script is claimed (tenant-specific workflows/fields and auth need first integration exercise). Never create invented keys.
 
 ## 7. GitHub Actions and GHAS per repo
-Initial setup: Settings → Actions restrict to approved actions; default read-only GITHUB_TOKEN. Settings → code security enable entitled CodeQL default setup or approved advanced workflow (not both), secret scanning/push protection, Dependabot alerts/updates, dependency review. Public repos often have available features; private/internal require appropriate Code Security and Secret Protection entitlements; verify. Choose exact severity policies and required checks; pin every third-party action to verified full commit SHA. Review CI template in .github/workflows/ci.yml.template. Fill ALL SHA/version placeholders; ensure project manifests and test scripts are real, run local checks; rename to ci.yml and open setup PR. A separate deployment workflow, trusted protected ref, AWS OIDC with scoped role and protected pre-prod/prod environment is project-specific. No AWS secrets on PR CI; no pull_request_target execution of untrusted code.
-Create main ruleset (or branch protection): require PR, actual observed required check names including CodeQL where supported, dependency review, required approving reviews per policy, dismiss stale reviews/require latest push approved, prevent force pushes/deletion, restrict bypass. Solo sandbox cannot obtain independent human approval from itself; do not fake independence or bypass corporate controls. One-time setup may need admin intervention. Verify with deliberate failing synthetic PR. See https://docs.github.com/en/get-started/learning-about-github/about-github-advanced-security and SECURITY-PRACTICE.md.
+### 7.1 Enable GHAS and repository security (admin, once per repo)
+
+Verify owner/repo, human admin authorisation, visibility and entitlements. Use GitHub UI or an explicitly authorised gh REST operation; tested ChatGPT connector does not expose these admin settings. No new billing or permission grants without approval. Public learning repos contain synthetic data only.
+
+1. Repository → Settings → Security and quality → Advanced Security (labels can vary): enable Dependency graph first, then Dependabot alerts and Dependabot security updates. Verify graph/alerts after dependencies exist. Version updates are separate optional dependabot.yml configuration; review ecosystems, cadence and PR policy.
+2. Enable Secret scanning and repository Push protection. Verify user-level push protection too. Never test by committing real credentials; use only authorised non-secret scanner fixtures. Review the Security tab and record status without exposing alert contents.
+3. Under Code Security → CodeQL analysis → Set up → Default; review languages/query suite, then enable. Confirm Actions run and Security → Code scanning results for each supported language actually present. An enabled setting without a successful scan is configured/unverified, not passed. Recheck Python and JavaScript/TypeScript as introduced. Advanced setup only for a justified need, not alongside default. Public repo eligibility differs from paid private/internal features.
+4. Repository → Settings → Actions → General: allow reviewed actions per policy, choose read-only default workflow token permissions, no Actions-created/approved PRs unless separately authorised; restrict fork PR execution/approvals, never expose secrets or elevated pull_request_target context to untrusted code. Pin approved actions to reviewed full commit SHAs and use GitHub-hosted ephemeral runners for public PRs. Enable Actions as required for CodeQL.
+5. Optional AI-assisted security/code-quality features: record exact enabled feature, entitlement, scope, data handling, cost, limitations and approval; verify independently. AI suggestions/Autofix are advisory, not an approval or replacement for required scanning, tested fixes and human risk acceptance. Never auto-dismiss alerts or send regulated data.
+6. Add a reviewed dependency-review-action workflow/job on pull_request with minimum permissions, pinned full SHA, approved blocking threshold (default proposed high/critical), and inspect real PR run. It is a workflow, not just an Advanced Security toggle. Check dependency graph and review scope.
+
+Record settings status (enabled, pending, unavailable, user-confirmed vs independently verified), actual scan/run URL, SHA/date, current languages, and exceptions in the repository test strategy/approved evidence. As of 2026-12-24 the human reports GHAS settings enabled and additional unspecified AI features in the synthetic E2E repo; exact AI features, scan results, and merge enforcement are unverified.
+
+### 7.2 Protect main and enforce gates
+
+Repository → Settings → Rules → Rulesets → New branch ruleset. Set name, target main/default branch and Active enforcement. Require a pull request, prevent force pushes and deletion; no agent bypass actors. Human approves merge, no impossible independent reviewer rule in solo sandbox (record limitation; regulated corporate projects follow independent approval policy). Dismiss stale approvals / require latest push approval where independent approvals are applicable. Add required status checks only after observing exact unique successful check names on PRs. Where available configure Require code scanning results, add CodeQL and agreed security severity threshold (proposed High or higher; review non-security alerts); add applicable secret merge protection. A successful scan job is insufficient if it reports blocking findings. Protect the required workflow changes from unauthorised weakening. Demonstrate a safe intentionally failing PR is blocked, fix, rerun on new SHA and verify. Never merge or bypass while required checks fail or are missing.
+
+### 7.3 Progressive CI configuration (repeat as project capabilities grow)
+
+Follow ENGINEERING-STACK.md 2.7.3: L0 foundation → L1 first executable component → L2 first real dependency/interface/critical journey or AI feature → L3 first deployable release. Keep prior applicable checks enabled. In L0 set up a real repository validation/dependency-review workflow and the security settings above; no placeholder unit/integration tests. At L1 add component-specific lint/type/format/unit/coverage/BDD/build jobs with actual manifests/lockfiles; at L2 add real integration/Testcontainers, contract/E2E/evals according to trigger, before the relevant PR merges. At L3 use separate trusted-ref CD with AWS OIDC, protected environments and human production approval, after artifact and pre-prod validation. No AWS secrets on PR CI.
+
+Use .github/workflows/ci.yml.template as a comprehensive inactive reference. Create/extend reviewed workflow files instead of renaming the entire template prematurely. Resolve ALL employed SHA/version placeholders, verify provenance/locked dependencies and local commands, then open setup or feature PR and observe actual runs. Record exact check names, applicability, level, next trigger and evidence in docs/testing/TESTING-STRATEGY.md; update main ruleset cumulatively once the check has run. A missing applicable job is not a pass. Avoid whole-workflow path filters that leave required checks pending or skipped placeholders reporting false success; use explicit applicability with a verified fail-closed aggregate if needed. No silent removal or weakening of existing gates.
+
+Official:
+- https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/enabling-features-for-your-repository/managing-security-and-analysis-settings-for-your-repository
+- https://docs.github.com/en/code-security/how-tos/find-and-fix-code-vulnerabilities/configure-code-scanning/configure-code-scanning
+- https://docs.github.com/en/code-security/how-tos/find-and-fix-code-vulnerabilities/manage-your-configuration/set-merge-protection
+- https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets
+- https://docs.github.com/en/get-started/learning-about-github/about-github-advanced-security
+See SECURITY-PRACTICE.md for scanner and security policy.
+
 Failure path: while active, agent reads exact job logs/scan alert using approved access (sanitised), categorises code/test/config/security/infra; writes regression test and fixes same branch, reruns targeted/local suite, pushes and waits for exact new SHA CI. Security severity and exploitability reviewed; no scan suppression, test weakening, rerun-until-lucky or dismissal without authorised exception; if secret leak then contain/revoke/rotate first, investigate exposure, remove secret/history per policy. Escalate blocked dependencies and ambiguous issues. No promotion until gates pass or authorised documented exception and required controls permit it. Ordinary PR-related failures stay in the same story and are fixed immediately; unrelated existing nonblocking defects, distinct blockers or post-release issues get deduplicated Jira Bug/Security/Incident as appropriate under approved write scope. Ticket is not a waiver. If no agent is running alerts need human resume or separately approved scoped automation. See engineering standard 2.7.1.
 
 ## 8. Git worktree and post-merge sync
