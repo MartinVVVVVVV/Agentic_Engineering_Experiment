@@ -25,6 +25,21 @@ When maintaining the standards repository itself, use a reviewed standards PR an
 
 Inspect only relevant code, tests, configs and diffs. Search before reading entire files; reuse the agreed plan and test results. Summarise only decision-relevant context and actual evidence. Do not reread whole repo or repeat instructions across model adapters. If instructions conflict or business rules are ambiguous, stop and ask rather than guessing.
 
+## Model selection and token budget
+
+Use the smallest capable model and reasoning effort for the task. Select from the models actually available in the approved client/account; examples are capability tiers, not permanent model IDs or a requirement to use another provider.
+
+| Tier | Work | Codex examples (where offered) | Claude Code examples |
+| --- | --- | --- | --- |
+| Economy | Find files, summarize logs, extract facts, mechanical documentation/formatting, small unambiguous fixes | GPT-6 Luna / available fast coding model; low effort | Haiku |
+| Standard (default) | Implement a bounded story, TDD, routine debugging, refactoring, PR preparation | GPT-6.2 Sol / standard coding model; medium effort | Sonnet |
+| Advanced | Ambiguous design, cross-service changes, persistent failures, material security/authentication, financial logic, migration or high-risk review | GPT-6.3 Astra / strongest available reasoning-capable coding model; high effort where justified | Opus |
+
+- Decide the tier before starting, using the task's uncertainty and impact rather than its size. Escalate after one or two focused failed attempts, when the change crosses trust boundaries, or when the existing evidence is insufficient for a safe decision. Return to standard/economy for mechanical implementation after resolving the hard problem.
+- Prefer deterministic commands, targeted searches, tests and concise logs over asking an LLM to recalculate or reread information. Read only relevant files/sections and changed diffs; summarize evidence, not entire transcripts. Do not start duplicate sessions, parallel agents or repeated model reviews by default.
+- Use the approved client's model/effort picker (Claude Code: /model and /effort where supported; Codex: model and reasoning selectors). If the current agent cannot change its own model, recommend the tier and ask the human at a natural checkpoint rather than pretending to switch. Never silently switch providers, enable paid features, or send restricted data to another model/account.
+- Record the actual model and effort if exposed, escalation reason and compact handoff in the existing task/agent log; do not invent model identity, usage or token counts. Approval, test, security and review gates apply at every tier; a cheaper model is not grounds to weaken them.
+
 ## Roles and handoffs
 
 | Role | Responsibility | Permissions / boundary |
