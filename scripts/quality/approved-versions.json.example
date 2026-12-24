@@ -1,0 +1,9 @@
+{
+  "frontend": {
+    "eslint": "", "@eslint/js": "", "typescript": "", "typescript-eslint": "",
+    "prettier": "", "vitest": "", "@vitest/coverage-v8": ""
+  },
+  "backend": {
+    "ruff": "", "pytest": "", "pytest-cov": "", "testcontainers": ""
+  }
+}

@@ -1,0 +1,26 @@
+# General scaffold defaults; review per project.
+.DS_Store
+.env
+.env.*
+!.env.example
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+node_modules/
+dist/
+build/
+coverage/
+.coverage
+.coverage.*
+htmlcov/
+test-results/
+test-results.xml
+playwright-report/
+playwright/.cache/
+# Curated docs/testing/results/*.md should remain versioned.
+
+# Local agent/sync material; public repository is synthetic only.
+.local/
+.claude/settings.local.json

@@ -1,0 +1,69 @@
+# TEMPLATE ONLY. Replace all full SHA/version placeholders with reviewed immutable values.
+# Configure actual test scripts, real tests, coverage and required PR gates before renaming.
+name: Quality CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  frontend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@REVIEWED_CHECKOUT_FULL_SHA
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@REVIEWED_PNPM_ACTION_FULL_SHA
+        with:
+          version: REVIEWED_PNPM_VERSION
+      - uses: actions/setup-node@REVIEWED_NODE_SETUP_FULL_SHA
+        with:
+          node-version: REVIEWED_NODE_VERSION
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run lint
+      - run: pnpm run format:check
+      - run: pnpm run typecheck
+      - run: pnpm run test:unit # real Vitest coverage gate configured >=80%
+      - run: pnpm run test:acceptance
+      - run: pnpm run test:integration # if applicable; documented gate configuration
+      - run: pnpm run build
+  backend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@REVIEWED_CHECKOUT_FULL_SHA
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@REVIEWED_UV_SETUP_FULL_SHA
+        with:
+          version: REVIEWED_UV_VERSION
+      - run: uv sync --locked
+      - run: uv run --locked ruff check .
+      - run: uv run --locked ruff format --check .
+      - run: uv run --locked pytest tests/unit --cov=app --cov-branch --cov-fail-under=80 --junitxml=unit-results.xml
+      - run: uv run --locked pytest tests/acceptance
+      - run: uv run --locked pytest tests/integration
+      - run: uv run --locked pytest tests/ai # applicable AI offline eval; remove only if non-AI project and documented
+      # Add approved Python type checker, actual build, risk-based browser/contract checks.
+  dependency-review:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@REVIEWED_CHECKOUT_FULL_SHA
+        with:
+          persist-credentials: false
+      - uses: actions/dependency-review-action@REVIEWED_DEPENDENCY_REVIEW_FULL_SHA
+        with:
+          fail-on-severity: high
+# Enable entitled CodeQL default setup + secret scanning/push protection + Dependabot via settings.
+# Configure image/IaC scans and deployment on trusted refs separately if applicable.
+# Required checks must be observed and protected. Never deploy or grant secrets to this PR workflow.

@@ -1,0 +1,13 @@
+# Keep credentials, VCS data and local caches out of Docker build context.
+.git
+.env
+.env.*
+**/.env
+**/.env.*
+**/.venv
+**/node_modules
+**/__pycache__
+**/.pytest_cache
+**/.ruff_cache
+**/coverage
+**/test-results

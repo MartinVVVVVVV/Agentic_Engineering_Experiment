@@ -1,0 +1,17 @@
+# Jira bulk backlog plan (local staging; not the live backlog)
+
+Product Agent drafts backlog.yaml as JSON-compatible YAML (JSON syntax, no dependencies). Capture the approved RFC revision (full Git SHA), requirement IDs and an array of proposed issues. Each issue has a stable project-local external_id, type (Epic, Story, Task, Bug), title, short description, business value, priority, sequence, requirements (array of stable IDs), parent (epic external_id or null), depends_on (external_id array). Use Task + labels for enabler/spike where appropriate; optional labels and existing jira_key for reconciliation. Do not invent Jira keys.
+
+Run `python3 scripts/jira/validate_backlog.py docs/product/backlog.yaml`. It checks shape, stable IDs, duplicate IDs/normalized titles, coverage of listed requirements, parents, dependencies and dependency cycles. Compare the listed requirements and revision with the actual approved RFC; the script cannot prove semantic completeness or approval. Review the dry-run summary, fix gaps, and record human approval of the exact file hash + target Jira site/project before any write.
+
+Once a reviewed Jira API/MCP integration is approved, implement a separate deterministic sync:
+1. Read-only reconciliation against target project; map external_id to stored Jira keys/unique marker/approved mapping; detect conflicts or duplicates; stop if ambiguous. Preview create/update/skip operations and dependency links. Check supported issue types and permissions/config.
+2. Obtain explicit human approval of target + operations + hash. Refuse stale approval/different project, apply parents first, then children, then dependency links. Use stable markers and persist each returned Jira key; search after ambiguous timeout before any retry. No blind retries; no deletes or uncontrolled bidirectional synchronisation.
+3. Reconcile returned keys, actual Jira state and failures. Stop/record partial writes; resume using stable IDs, not duplicate create. Jira controls live story text, priority and status. Archive/remove superseded staging plan after reconciliation; keep a minimal mapping/evidence in the existing traceability document or Jira.
+4. Ask for separate permission to refine the next delivery batch and update Jira. No bulk elaboration by default. Record readiness and human approval on each Jira issue.
+
+Credentials only through approved scoped runtime secret injection; never in files/arguments/prompts/logs. Use synthetic data; public GitHub content is sanitised. Jira integration not configured or tested; validator performs no network writes.
+
+Project provisioning: read target site and project key first; if absent, request one approved admin project creation (key/name/template/lead/permissions) using supported MCP or authorised REST v3 POST /rest/api/3/project / UI. Re-read project and metadata; do not retry ambiguous writes blindly. Then normal scoped issue identity applies the approved batch via MCP/API, parent epics first, stories next, links last. Use unique stable external-ID label and mapping, compare actual state before every write; preserve divergent user edits, stop on conflicts. Project creation and batch sync require separate target-specific approval. See docs/engineering/TOOL-SUPPORT.md.
+
+Apply the immediate-fix versus defect-ticket policy in ENGINEERING-STACK.md section 2.7.1. Separate Jira bugs/security/incident records only when required; blocking gates never waived by a ticket.

@@ -1,6 +1,6 @@
 # Engineering Stack — command catalogue
 
-Version: 0.6 | 2026-12-23 | Living reference for human and agents
+Version: 0.7 | 2026-12-23 | Living reference for human and agents
 
 Commands are examples for an adopted tool, not permission to install it. Run in the owning project directory unless specified. **Agreed** = selected practice/tool; **Preferred** = language-dependent default; **Evaluate** = optional/candidate. Installation examples intentionally do not pin versions: review provenance, advisories, licenses, compatibility and package registry; then record approved exact versions, lockfiles and reproducible install commands. Do not blindly execute everything in this catalogue. Avoid installing global packages unnecessarily or allowing npx to download an unapproved package. Nothing here has been installed. Record newly agreed commands with phase, directory, prerequisites and expected exit/result.
 
@@ -50,6 +50,46 @@ claude mcp list             # use /mcp within Claude for authentication
 Do not run all commands blindly. Confirm existing server names before adding; use the read-only verification prompts and controlled test post in TOOL-SUPPORT.md. CLI and IDE share settings within one provider/local account; cross-provider and ChatGPT browser logins are independent. Never put actual OAuth secrets in this command catalogue. Both clients can use gh in the same local environment subject to permissions. Run CLI or extension for a given worktree, not two writers. If Codex isn't found but the extension is installed, install standalone CLI; reload IDE as needed.
 
 ## 1. Repository setup — once per repository
+
+## 1.1 New GitHub repository provisioning — agent entry point (GitHub CLI fallback)
+
+**Agent trigger:** When asked to create a new GitHub repository, start here. GitHub MCP / ChatGPT GitHub connector cannot create repositories in the tested integration. Use the authenticated GitHub CLI (`gh`) in the approved local environment if available; never obtain or print tokens, switch accounts, or substitute public visibility without approval. Verify owner, repository name, visibility (private by default), and description with the human; the public learning exception is synthetic data only. If CLI/auth is unavailable, stop and ask the human to create the repo; then verify access via the connector. Install/authorize the relevant Codex/ChatGPT and Claude GitHub integrations on the owning account for the selected repository if that provider needs remote access. Local Codex/Claude CLI authentication is separate.
+
+```bash
+# AGENT: repository creation only, after explicit human approval.
+# From the reviewed standards checkout/export, scaffold a separate sibling application
+# (do not push the standards bundle itself); inspect the generated files and provenance.
+OWNER=approved-owner
+REPO=approved-repo-name
+DESCRIPTION="Approved repository description"
+gh auth status --hostname github.com
+gh api user --jq .login
+# Check for existing repo; if it exists, inspect it instead of creating/replacing.
+# On authentication, network, permission or ambiguous errors STOP; a failure alone
+# does not prove the repository is absent.
+gh repo view "$OWNER/$REPO" --json nameWithOwner,visibility,defaultBranchRef,url
+# Run the remaining lines only after confirming the owner and intended name are available.
+bash ./bootstrap-repo.sh "../$REPO"
+cd "../$REPO"
+git init -b main
+# Review all intended files, including hidden templates; screen for secrets and private data.
+git add -- .
+git diff --cached --stat
+git diff --cached
+# Commit only after reviewing the staged content.
+git commit -m "Initialize approved engineering scaffold"
+# Create the remote from the reviewed local scaffold; no extra README/license.
+gh repo create "$OWNER/$REPO" --private --description "$DESCRIPTION" --source=. --remote=origin --push
+# For explicitly approved synthetic PUBLIC sandboxes ONLY, use --public instead of --private.
+# Verify owner, visibility, URL, default branch, and the remote commit.
+gh repo view "$OWNER/$REPO" --json nameWithOwner,visibility,defaultBranchRef,url
+git ls-remote --heads origin main
+git rev-parse HEAD
+```
+
+If a create/push fails or times out, inspect GitHub and the remote before retrying; never recreate an existing repo or force-push. Verify the default branch is main (GitHub account defaults can differ); obtain approval before correcting settings. The GitHub connector may read public metadata even without repository write access: verify installation selection and a scoped write/read-back. Keep the generated project separate from reusable standards. See https://cli.github.com/manual/gh_repo_create.
+
+## 1.2 Local scaffold and existing repository setup
 
 ```bash
 # From the complete reviewed standards checkout or extracted bundle (not a single script):

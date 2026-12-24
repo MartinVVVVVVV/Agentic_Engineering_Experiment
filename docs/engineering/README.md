@@ -1,0 +1,1 @@
+Standards are imported from the reviewed source bundle or clean Git checkout. Exact revision and SHA-256 of each imported file are in STANDARDS-ORIGIN.md; PROFILE.md identifies full/prototype. Review source/tag in project PR, upgrade via reviewed diff, never silently overwrite.

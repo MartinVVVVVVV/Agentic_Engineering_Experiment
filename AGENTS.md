@@ -13,7 +13,7 @@ When maintaining the standards repository itself, use a reviewed standards PR an
 
 - docs/engineering/ENGINEERING-STACK.md: decisions and test standards. Read the sections relevant to the task.
 - docs/engineering/CODING-STANDARDS.md: application architecture, file responsibilities, secure coding, dependency lifecycle, database and credential standards. Read the sections relevant to implementation.
-- docs/engineering/COMMANDS.md: reviewed command catalogue; confirm actual repo scripts/lockfiles before running.
+- docs/engineering/COMMANDS.md: reviewed command catalogue; confirm actual repo scripts/lockfiles before running. For a new GitHub repository, use section 1.1 (authenticated GitHub CLI fallback when creation is unavailable via MCP); scaffold the application separately, verify account/visibility, and never upload the raw standards bundle.
 - docs/engineering/AGENT-WORKFLOW.md: collaboration diagram and handoff contract.
 - docs/engineering/LESSONS-LEARNED.md (when present): search relevant prior failures and prevention rules before planning; do not load unrelated history.
 - docs/engineering/SECURITY-PRACTICE.md: public GitHub security setup and candidate scanners.
