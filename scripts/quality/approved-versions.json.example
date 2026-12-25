@@ -4,6 +4,6 @@
     "prettier": "", "vitest": "", "@vitest/coverage-v8": ""
   },
   "backend": {
-    "ruff": "", "pytest": "", "pytest-cov": "", "testcontainers": ""
+    "ruff": "", "pytest": "", "pytest-cov": "", "hypothesis": "", "testcontainers": ""
   }
 }
