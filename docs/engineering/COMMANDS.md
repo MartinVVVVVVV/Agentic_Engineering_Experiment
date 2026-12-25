@@ -219,7 +219,7 @@ python3 -m venv .venv
 source .venv/bin/activate
 
 # Preferred: unit tests, coverage, BDD if appropriate.
-python -m pip install pytest pytest-cov pytest-bdd
+python -m pip install pytest pytest-cov pytest-bdd hypothesis
 
 # Optional mocker fixture + test parallelism.
 python -m pip install pytest-mock pytest-xdist
@@ -315,6 +315,22 @@ brew install --cask zap
 
 GHAS, GitHub Actions and repository rulesets are GitHub-side configuration, not npm/pip packages. Confirm licensing/features; configure CodeQL, secret scanning/push protection, dependency review, Dependabot and secure workflow permissions as applicable. Pin approved workflow actions to verified full commit SHAs. Store workflows in .github/workflows/; upload test artifacts even on test failure using reviewed workflow code. Do not put tokens into commands, docs, shell history or agent context. Official Jira/GitHub integration agreed, configuration not yet completed. Local approved Atlassian/Slack MCP setup and optional GitHub MCP require separate authorization; see section 0.
 
+### GitHub admin automation — agent entry point
+
+When configuring a new public synthetic E2E sandbox after scaffold/CI, use the local authenticated GitHub CLI helper rather than clicking each supported setting. See TOOL-SUPPORT.md 7.0. Plan is read-only; apply only the exact human-approved hash and options. No token handling, visibility changes, paid features, overwriting existing rulesets or merge bypass.
+
+```bash
+# In the generated repo; replace OWNER/REPO with the confirmed sandbox.
+gh auth status --hostname github.com
+python3 scripts/setup-github-security.py --repo OWNER/REPO
+# For a fresh repo only: optionally add --enable-codeql after checking no advanced setup.
+# After first green Level 0 PR: optionally add --ci-sha FULL_PR_HEAD_SHA.
+# Repeat the exact chosen arguments with --apply PLAN_SHA256 after approval.
+python3 scripts/test-setup-github-security.py
+```
+
+Review manual verification items and record actual settings, scan evidence and any rule drift. Private/corporate setup is governed separately. Do not automate account-level AI/app installation without explicit approval.
+
 ## 5.1 Codex / Claude Code worktrees and public-repository security
 
 ```bash
@@ -388,8 +404,39 @@ python3 import-standards.py skills ../existing-project
 ```
 Inspect generated docs/engineering/STANDARDS-ORIGIN.md. Import refuses differing existing files; for upgrades compare approved source vs application files on a dedicated PR branch, reconcile explicitly, update provenance and review. Do not run an automated overwrite or nest the standards checkout.
 
+### 5.1.3 Commit and push changes on a branch
+
+Run from the owning repository or assigned worktree. For new work, start from a clean checkout, fetch the remote and create an approved branch before editing (use a Jira-keyed branch/worktree for implementation stories). For an existing branch, verify you are on it before staging. Never commit directly to protected main.
+
+```bash
+# New documentation branch only (skip if already on the intended branch):
+git status --short
+git fetch --prune origin
+git switch -c docs/advisorone-prfaq origin/main
+
+# After editing: confirm intended branch and review the changes.
+git branch --show-current
+git status --short
+git diff
+# Stage only the intended file(s); example for the PRFAQ.
+git add -- docs/product/PRFAQ.md
+git diff --cached --stat
+git diff --cached
+git diff --cached --check
+# Proceed only after reviewing all staged changes and required checks.
+git commit -m "docs: update AdvisorOne PRFAQ"
+git push -u origin "$(git branch --show-current)"
+
+# Verify the commit and branch status; open a PR for human review.
+git log -1 --oneline
+git status --short --branch
+gh pr create --base main --fill
+```
+
+Stop if the branch is main, HEAD is detached, the staged changes include unintended files, checks fail, or the push is rejected. Review CI/GHAS checks and merge only with human approval. Never force-push or bypass protections.
+
 ## 5.2 Standard quality setup, daily task and CI
-Full scaffold includes scripts/quality/approved-versions.json.example and setup-dependencies.sh. Agent creates framework manifests (pnpm frontend, uv backend) first, populates exact reviewed versions for ESLint, TS ESLint/TS, Prettier, Vitest/coverage and Ruff/pytest/coverage/Testcontainers; select additional dependencies (BDD, Playwright, type checker) by design. Human approves version list; then:
+Full scaffold includes scripts/quality/approved-versions.json.example and setup-dependencies.sh. Agent creates framework manifests (pnpm frontend, uv backend) first, populates exact reviewed versions for ESLint, TS ESLint/TS, Prettier, Vitest/coverage and Ruff/pytest/coverage/Hypothesis/Testcontainers; select additional dependencies (BDD, Playwright, type checker) by design. Human approves version list; then:
 ```bash
 bash scripts/quality/setup-dependencies.sh scripts/quality/approved-versions.json
 # Reinstall from reviewed committed lockfiles:
@@ -442,3 +489,17 @@ Output is local .local/agent-activity.jsonl; only redacted task summary, not raw
 
 - 0.2: Added Claude worktree examples, native subagent discovery, public-repository security and conditional scanner commands.
 - 0.1: Extracted and retained package/install/test commands from engineering stack 0.1; added lint, k6, scaffold, coverage and GitHub examples. Candidate lint tools and specific version pins still require approval.
+
+
+## Context retrieval and specification conformance
+Use these locally after verifying current worktree and approved task/versions; search before reading and inspect surrounding constraints.
+```bash
+git status --short --branch
+git rev-parse HEAD
+rg -n 'REQ-007|BR-007|INV-007' docs/ backend/ frontend/
+rg -n 'Quote|Premium' docs/product/GLOSSARY.md docs/product/DOMAIN-MODEL.md
+git diff --stat origin/main...HEAD
+# Use actual approved package versions and lockfile, never install automatically.
+(cd backend && uv run --locked pytest tests/unit -q)
+```
+Use actual story identifiers and paths, not these illustrative ones. Hypothesis runs under pytest; test meaningful approved properties and preserve failing counterexamples safely.
