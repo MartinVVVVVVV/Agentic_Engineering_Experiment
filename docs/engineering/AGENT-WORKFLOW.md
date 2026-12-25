@@ -4,8 +4,8 @@ Agreed approach | 2026-12-23 | Reference, not an automated pipeline
 
 ```mermaid
 flowchart TD
-    A[Human: discovery, PRFAQ and RFC with skill coaching] --> SD[Engineering Lead: solution design; security threat model]
-    SD --> SA{Human approves material design?}
+    A[Human: PRFAQ and draft RFC] --> SD[Lead and Security: design, draft ERD and threat model in RFC; Product: spec review]
+    SD --> SA{Human approves consolidated RFC?}
     SA -->|No| SD
     SA -->|Yes| B[Product Agent: skeleton backlog]
     B --> B1{Human approves validated plan?}
@@ -14,7 +14,7 @@ flowchart TD
     B2 --> C[Product Agent: next stories, Gherkin, data model and Jira DoR]
     C --> D{Human approves material rules and readiness?}
     D -->|No| B
-    D -->|Yes| E[Claude Engineering Lead: scope and plan]
+    D -->|Yes| E[Engineering Lead: sufficient context and plan]
     E --> F[Developer: Jira branch / isolated worktree / start log]
     F --> G[BDD acceptance and unit tests: RED]
     G --> H[Implement: GREEN then REFACTOR]
@@ -27,7 +27,8 @@ flowchart TD
     N --> H
     M -->|Yes| O[Human risk/merge approval]
     O --> P[Merge]
-    P --> Q[Controlled release and monitoring]
+    P --> K[Jira completion comment and authorised status update]
+    K --> Q[Controlled release and monitoring]
 ```
 
 A review context must inspect the actual diff, tests and tool findings. Same-model review is not independent human segregation of duties. CI must run on the revision being merged. A public learning repository has no employer/customer data.
@@ -52,7 +53,7 @@ Use a handoff only for substantial/cross-session work. Use a local scratch Markd
 # Handoff: PROJ-101 — role → next role
 - Status: ready / blocked / in review / done
 - Branch, worktree, commit SHA / PR:
-- Approved scope and acceptance criteria / feature path:
+- Approved scope, RFC revision, requirement/rule/invariant IDs, acceptance criteria / feature path:
 - Files changed / write ownership:
 - Decisions, constraints, assumptions:
 - Commands run and observed RED/GREEN/test counts/coverage:
@@ -60,6 +61,7 @@ Use a handoff only for substantial/cross-session work. Use a local scratch Markd
 - Not run / failed / limitations:
 - Outstanding questions, risk and approval:
 - Next action / owner:
+- Relevant glossary/domain concepts, linked contracts and evidence (references only):
 ```
 
 Use a fresh reviewer context for material changes; specialise only when needed. No self-approval or unattended merges, security exceptions or deployments.
@@ -74,3 +76,14 @@ Read profile/provenance and root AGENTS.md. Import the approved standards source
 
 ## GitHub evidence and learning loop
 For every PR, preserve approved CI run logs/results and safe notes of tests executed, SHA, status, failure, root cause or marked hypothesis, fix and verified retest. Save material result summaries in docs/testing/results/ and actionable recurring/material/preventable lessons in docs/engineering/LESSONS-LEARNED.md (create when needed or use scaffold). Read relevant lessons at task start. Demonstrate prevention through regression tests/guardrails and propose shared patterns for reviewed central standards updates. Link evidence instead of duplicating raw reports; use approved retention, access and sanitisation; no extra Jira bug for a routine fixed failure. See ENGINEERING-STACK.md 2.7.2.
+
+
+## Context checkpoints and Jira memory
+Before a restart, compaction, provider switch or substantial handoff, retain the concise handoff above. An unrelated story or independent review starts fresh; a coherent story can retain working context. Read required context floor per ENGINEERING-STACK.md 1.2.4, widening to affected dependencies and constraints. Persistent memory belongs to GitHub and Jira, not a vendor's history.
+
+At completion or meaningful blockage/handoff, the authorised writing agent posts a factual comment to the existing Jira story (no duplicate review transcript):
+- Status: implementation ready for review / merged and verified / blocked / handed over; distinguish unmerged work from done.
+- Summary and PR/head SHA; approved spec revision and requirement/BR/INV/scenario IDs affected.
+- Observed tests and CI evidence links; failures, not run, limitations and pending checks.
+- Material decision/deviation references, unresolved blockers, follow-up issue keys and next action/owner.
+Confirm the comment on read-back. If write access is missing, retain a safe draft with the PR/local handoff and explicitly mark Jira comment pending. Reconcile before retrying uncertain writes. Do not transition/close the issue without authorisation. Update durable domain/glossary/specification/lessons in Git when warranted, linking them from Jira. Keep data boundaries; no sensitive prompts/logs or duplicated raw evidence. 
