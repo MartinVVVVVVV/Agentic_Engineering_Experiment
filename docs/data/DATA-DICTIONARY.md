@@ -5,4 +5,4 @@ One row per meaningful persisted field; add detail only where needed. Reference 
 |---|---|---|---|---|---|
 | TBD | TBD | TBD | TBD | TBD | TBD |
 
-Update alongside ERD/schema changes; synthetic fixtures only.
+Scaffold only; populate just in time during implementation stories that introduce or change persisted fields. Update alongside schema/migrations and the logical ERD in the consolidated RFC; synthetic fixtures only. Not a prerequisite document for RFC approval.
