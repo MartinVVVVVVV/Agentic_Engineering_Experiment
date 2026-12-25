@@ -1,30 +1,30 @@
 # Standards origin
 
-Snapshot: v0.9
-Source revision: exported snapshot (no Git commit available; human review required)
+Snapshot: v0.10
+Source revision: proposed v0.10 exported snapshot; review this PR before adopting.
 
-2026-12-24: reviewed progressive CI/GHAS standards update; unchanged imported-file hashes preserved. Verify the source was reviewed/approved before use. Record the approved remote repository/tag in the project PR if available. The hashes identify exact imported bytes; they are not a signature.
+Public repository adaptation: operating model uses a generic human role label. All hashes identify the exact project bytes; not a signature. The 2026-12-25 project RFC remains unchanged and awaiting human approval.
 
 | Imported project path | Source filename | SHA-256 |
 |---|---|---|
-| `.agents/skills/product-discovery/SKILL.md` | `product-discovery.skill.md` | `385701927f7db3c11f66988c6b99d385ffc306519beb3db250049d6b858192bd` |
-| `.agents/skills/solution-design/SKILL.md` | `solution-design.skill.md` | `2457ad05f843480ec793af9b723c02d6fcf57ba4d5afa40dcce3aabb5c037589` |
-| `.agents/skills/solution-rfc/SKILL.md` | `solution-rfc.skill.md` | `f3e977d04a6110457bbe60335d1413564159d3067960ed50565e6f6d0499d5e9` |
-| `.agents/skills/working-backwards/SKILL.md` | `working-backwards.skill.md` | `820be7ad571e760a0f5d4407dfd2f0ee7bf6af8bee5c63c14125b67f70bbaee4` |
-| `.claude/agents/engineering-lead.md` | `engineering-lead.md` | `b72df9706f338e00ac45440f6704d23a8eaf566599a05e7904ade289e1bfe88a` |
-| `.claude/agents/product-analyst.md` | `product-analyst.md` | `a67b599515af5e9e433b3db445cb9e3fba398f415345f354843f753d82739d71` |
-| `.claude/agents/security-engineer.md` | `security-engineer.md` | `b2606d8a6b2d50912a55224f1f7f37c0feeb3c401871bb0880ea7127ba8545d2` |
-| `.claude/skills/product-discovery/SKILL.md` | `product-discovery.skill.md` | `385701927f7db3c11f66988c6b99d385ffc306519beb3db250049d6b858192bd` |
-| `.claude/skills/solution-design/SKILL.md` | `solution-design.skill.md` | `2457ad05f843480ec793af9b723c02d6fcf57ba4d5afa40dcce3aabb5c037589` |
-| `.claude/skills/solution-rfc/SKILL.md` | `solution-rfc.skill.md` | `f3e977d04a6110457bbe60335d1413564159d3067960ed50565e6f6d0499d5e9` |
-| `.claude/skills/working-backwards/SKILL.md` | `working-backwards.skill.md` | `820be7ad571e760a0f5d4407dfd2f0ee7bf6af8bee5c63c14125b67f70bbaee4` |
-| `AGENTS.md` | `AGENTS.md` | `879bb6312b6935e171077d8af9070e2c682146245f40d2f8ab7feadd6312ec3f` |
+| `.agents/skills/solution-design/SKILL.md` | `solution-design.skill.md` | `d68e5796708c4c627294a1d02a7fec2fc7d36e00421e1a0ca4c66761b91ba007` |
+| `.agents/skills/solution-rfc/SKILL.md` | `solution-rfc.skill.md` | `5510f80bac62ac7113e053c23969893eb3599ebd923e47cb002ca0fb6f971d8a` |
+| `.agents/skills/specification-review/SKILL.md` | `specification-review.skill.md` | `36b29975100b062724450dc75769653aa20af98c06b5bcb2bc739050da83b4be` |
+| `.agents/skills/working-backwards/SKILL.md` | `working-backwards.skill.md` | `85255da48d2d653a579fb02fa84674acfa53bb834810878f19f14815284cfe89` |
+| `.claude/agents/engineering-lead.md` | `engineering-lead.md` | `afac550fe96d44476dd13b1958b60882c3f471f9d571a38c7df6eddb4b27126a` |
+| `.claude/agents/product-analyst.md` | `product-analyst.md` | `9f57411d7dd0f96e7788e5434e1217cda87d5b1a0ec09325ec29b6586feaaa93` |
+| `.claude/agents/security-engineer.md` | `security-engineer.md` | `b4db0a57f273bceb415939a3a796fbf43a9647bad42a08269bbe207c50a527ef` |
+| `.claude/skills/solution-design/SKILL.md` | `solution-design.skill.md` | `d68e5796708c4c627294a1d02a7fec2fc7d36e00421e1a0ca4c66761b91ba007` |
+| `.claude/skills/solution-rfc/SKILL.md` | `solution-rfc.skill.md` | `5510f80bac62ac7113e053c23969893eb3599ebd923e47cb002ca0fb6f971d8a` |
+| `.claude/skills/specification-review/SKILL.md` | `specification-review.skill.md` | `36b29975100b062724450dc75769653aa20af98c06b5bcb2bc739050da83b4be` |
+| `.claude/skills/working-backwards/SKILL.md` | `working-backwards.skill.md` | `85255da48d2d653a579fb02fa84674acfa53bb834810878f19f14815284cfe89` |
+| `AGENTS.md` | `AGENTS.md` | `94d784ee9073752fdf0b21c5ec5ab25bf0644fa71df8f819d48ffd328cdf6f3c` |
 | `CLAUDE.md` | `CLAUDE.md` | `b20ff9a0cbbc3b0753ab9b1574b7d189f55f8806d91c68c7a09ebe5e7f1f7a70` |
-| `docs/engineering/AGENT-WORKFLOW.md` | `AGENT-WORKFLOW.md` | `6b7697c51d35c755f6f182ac48e18d552b4b5dfb81a345314633772ac0f560e9` |
-| `docs/engineering/CODING-STANDARDS.md` | `CODING-STANDARDS.md` | `5cbb7c1bdccecae7bd528cd34c3bab939a3ce99ffa5722dc374ff064b0543259` |
-| `docs/engineering/COMMANDS.md` | `COMMANDS.md` | `3376824f37d07be83f8b7565af9e103734cae9b32417643d5889d358f165a184` |
-| `docs/engineering/ENGINEERING-OPERATING-MODEL.md` | `ENGINEERING-OPERATING-MODEL.md` | `c37aadd3a0872e20db1b7da8118d4f704f544793fb0aa1789b2203b8ef0aaad3` |
-| `docs/engineering/ENGINEERING-STACK.md` | `ENGINEERING-STACK.md` | `89a047ca6eed63ea3a6a6dcfc627efa9758674174462c07d6c095bc58daea5df` |
-| `docs/engineering/LEARNING-ACTIONS.md` | `LEARNING-ACTIONS.md` | `cc4890a1cb7e235a7d3c9348cc8f2289f4175f2f6b45414977e9ee3bd72eedc3` |
+| `docs/engineering/AGENT-WORKFLOW.md` | `AGENT-WORKFLOW.md` | `39cd279e483733669ff285f9e39047a5d0caf36c53f5cb405d2437ae5509a03e` |
+| `docs/engineering/CODING-STANDARDS.md` | `CODING-STANDARDS.md` | `ff718081231588525e5dace3f393c7a5c4b26eecf1a5195151197fe65d551cb0` |
+| `docs/engineering/COMMANDS.md` | `COMMANDS.md` | `6e877c371dcf7a01e57e6fdb66e61b279e77f91b443e961fffbafefbd98e3284` |
+| `docs/engineering/ENGINEERING-OPERATING-MODEL.md` | `ENGINEERING-OPERATING-MODEL.md` | `58cdefd5978f3836d149bee6ddb05f4ac970996e705dacb60308b18fe57d7eca` |
+| `docs/engineering/ENGINEERING-STACK.md` | `ENGINEERING-STACK.md` | `330a362ae72cb6f241ef2c7ae0e6ef304766989c127cc9e30d4e25843143b0f6` |
+| `docs/engineering/LEARNING-ACTIONS.md` | `LEARNING-ACTIONS.md` | `7991c0c0f935a450e064fcd0eab0ce2a7c82643c22b941c9709446b31bc0758a` |
 | `docs/engineering/SECURITY-PRACTICE.md` | `SECURITY-PRACTICE.md` | `1159d33fe9962252a6a718f5e01b914144ded11f28d5c0f851fa9017e8f1b755` |
-| `docs/engineering/TOOL-SUPPORT.md` | `TOOL-SUPPORT.md` | `22ab174229b6dbef11ec21aa81f6847764efd8c9f1f5a1d2c27e6e51e10ea8de` |
+| `docs/engineering/TOOL-SUPPORT.md` | `TOOL-SUPPORT.md` | `7251dbeb71ede8c63c1370fb81c2e71ded473ee4cd7517c2206a9449173e6262` |
