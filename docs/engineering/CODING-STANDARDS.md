@@ -19,7 +19,7 @@ This is the implementation standard for the Engineering Stack learning project: 
 | Quality tooling | Ruff (Python lint/format), ESLint + TypeScript config and Prettier (JS/TS), tsc; Python type checker selected per repo; reviewed exact versions and configured checks in lockfiles |
 | Dependency management | uv / pyproject.toml / uv.lock; pnpm / package.json / pnpm-lock.yaml |
 | Local environment | Docker Compose; native hot-reload optional; disposable Testcontainers for automated integration tests |
-| Tests | pytest, Vitest, Playwright, Gherkin/BDD where appropriate, k6; existing quality gates apply |
+| Tests | pytest + Hypothesis for applicable invariants, Vitest, Playwright, Gherkin BDD, k6; existing quality gates apply |
 | Infrastructure | OpenTofu (preferred); versioned configuration; GitHub Actions CI/CD |
 | Initial AWS deployment option | ECR + ECS/Fargate, ALB, RDS PostgreSQL, DynamoDB where justified, Secrets Manager, CloudWatch; architecture confirmed per RFC |
 
@@ -223,3 +223,6 @@ Next: functions, classes, objects, methods and imports; then APIs/REST/OpenAPI, 
 - https://docs.github.com/en/code-security
 - https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html
 
+
+## Specification conformance and domain language
+Use approved RFC requirements, BR-/INV- IDs, Gherkin and repo glossary/domain model in code and tests. Keep shared contracts explicit (OpenAPI/schema where applicable), define failure and compatibility behaviour, use property-based Hypothesis tests for meaningful Python invariants alongside examples, and trace changed rules/tests in the PR. Review impact on consumers and obtain material changes before implementation. Do not duplicate authoritative business rules into another catalogue. Use existing CI levels and narrowly scoped conformance checks.
