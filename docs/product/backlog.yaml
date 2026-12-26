@@ -1,7 +1,696 @@
 {
   "schema_version": 1,
   "rfc": "docs/architecture/rfcs/RFC-001.md",
-  "rfc_revision": "TBD",
-  "requirements": [],
-  "items": []
+  "rfc_revision": "28b0186cf5b6f38b309bd9eec0e094df13bb2f98",
+  "requirements": [
+    "REQ-001",
+    "REQ-002",
+    "REQ-003",
+    "REQ-004",
+    "REQ-005",
+    "REQ-007",
+    "REQ-008",
+    "REQ-009",
+    "REQ-010",
+    "REQ-011",
+    "REQ-012",
+    "REQ-013",
+    "REQ-014",
+    "REQ-015",
+    "REQ-016",
+    "REQ-017",
+    "REQ-018",
+    "REQ-019",
+    "REQ-021"
+  ],
+  "items": [
+    {
+      "external_id": "AONE-E01",
+      "type": "Epic",
+      "title": "Authenticated workspace and customer facts",
+      "description": "Authorised workspace lifecycle, Customer API lookup and explicit prospect flow.",
+      "business_value": "Enable safe reuse of client facts.",
+      "priority": "M",
+      "sequence": 1,
+      "requirements": [
+        "REQ-001",
+        "REQ-002",
+        "REQ-003",
+        "REQ-016",
+        "REQ-019"
+      ],
+      "parent": null,
+      "depends_on": [],
+      "labels": [
+        "aone-e01",
+        "advisorone-rfc-001"
+      ]
+    },
+    {
+      "external_id": "AONE-E02",
+      "type": "Epic",
+      "title": "Synthetic life pricing and release governance",
+      "description": "Deterministic life calculation, dynamic questions, referrals and controlled versioned pricing releases.",
+      "business_value": "Support reproducible synthetic life quotes.",
+      "priority": "M",
+      "sequence": 2,
+      "requirements": [
+        "REQ-004",
+        "REQ-007",
+        "REQ-008",
+        "REQ-009",
+        "REQ-013",
+        "REQ-014",
+        "REQ-016"
+      ],
+      "parent": null,
+      "depends_on": [],
+      "labels": [
+        "aone-e02",
+        "advisorone-rfc-001"
+      ]
+    },
+    {
+      "external_id": "AONE-E03",
+      "type": "Epic",
+      "title": "Product orchestration and quote management",
+      "description": "Product-neutral routing, immutable evaluation, history, presentation and preference handoff.",
+      "business_value": "Provide one coherent quote journey.",
+      "priority": "M",
+      "sequence": 3,
+      "requirements": [
+        "REQ-002",
+        "REQ-004",
+        "REQ-005",
+        "REQ-008",
+        "REQ-009",
+        "REQ-010",
+        "REQ-011",
+        "REQ-012",
+        "REQ-014",
+        "REQ-016",
+        "REQ-019"
+      ],
+      "parent": null,
+      "depends_on": [],
+      "labels": [
+        "aone-e03",
+        "advisorone-rfc-001"
+      ]
+    },
+    {
+      "external_id": "AONE-E04",
+      "type": "Epic",
+      "title": "Mock endowment integration",
+      "description": "Synthetic external HTTP endowment contract, adapter and cross-product journey.",
+      "business_value": "Prove external product integration without rebuilding pricing.",
+      "priority": "M",
+      "sequence": 4,
+      "requirements": [
+        "REQ-003",
+        "REQ-005",
+        "REQ-011",
+        "REQ-015",
+        "REQ-021"
+      ],
+      "parent": null,
+      "depends_on": [],
+      "labels": [
+        "aone-e04",
+        "advisorone-rfc-001"
+      ]
+    },
+    {
+      "external_id": "AONE-E05",
+      "type": "Epic",
+      "title": "Operational resilience and verification",
+      "description": "Durable exceptions, safe recovery, audit/telemetry, accessibility and experiment-specific verification.",
+      "business_value": "Demonstrate recoverability, control and measurable behaviour.",
+      "priority": "M",
+      "sequence": 5,
+      "requirements": [
+        "REQ-001",
+        "REQ-007",
+        "REQ-010",
+        "REQ-012",
+        "REQ-013",
+        "REQ-014",
+        "REQ-015",
+        "REQ-016",
+        "REQ-017",
+        "REQ-018",
+        "REQ-019",
+        "REQ-021"
+      ],
+      "parent": null,
+      "depends_on": [],
+      "labels": [
+        "aone-e05",
+        "advisorone-rfc-001"
+      ]
+    },
+    {
+      "external_id": "AONE-S01",
+      "type": "Task",
+      "title": "Establish modular application and protected persistence foundation",
+      "description": "Scaffold agreed Next.js/TypeScript and FastAPI/Python modular application; PostgreSQL migrations and local integration harness. Adopt shared gates by reference, not duplicate CI work.",
+      "business_value": "Enable secure vertical slices and persistence tests.",
+      "priority": "M",
+      "sequence": 6,
+      "requirements": [
+        "REQ-001",
+        "REQ-002",
+        "REQ-016"
+      ],
+      "parent": "AONE-E01",
+      "depends_on": [],
+      "labels": [
+        "aone-s01",
+        "advisorone-rfc-001"
+      ]
+    },
+    {
+      "external_id": "AONE-S02",
+      "type": "Story",
+      "title": "Authenticate advisers and enforce object-level access scope",
+      "description": "Verify identity and active authorised access on operations; fail closed, deny cross-scope lookup, workspace, history, preference and recovery. Resolve D-006 sharing policy before Ready.",
+      "business_value": "Protect customer and quote information.",
+      "priority": "M",
+      "sequence": 7,
+      "requirements": [
+        "REQ-001",
+        "REQ-016"
+      ],
+      "parent": "AONE-E01",
+      "depends_on": [
+        "AONE-S01"
+      ],
+      "labels": [
+        "aone-s02",
+        "advisorone-rfc-001"
+      ]
+    },
+    {
+      "external_id": "AONE-S03",
+      "type": "Story",
+      "title": "Start, save and resume a customer quote workspace",
+      "description": "Create authorised workspace, persist/resume sessions and permitted facts, expose status/history when available.",
+      "business_value": "Maintain continuity between adviser interactions.",
+      "priority": "M",
+      "sequence": 8,
+      "requirements": [
+        "REQ-001",
+        "REQ-002"
+      ],
+      "parent": "AONE-E01",
+      "depends_on": [
+        "AONE-S02"
+      ],
+      "labels": [
+        "aone-s03",
+        "advisorone-rfc-001"
+      ]
+    },
+    {
+      "external_id": "AONE-S04",
+      "type": "Task",
+      "title": "Provide synthetic Customer API and typed lookup contract",
+      "description": "Implement mock HTTP interface and fixtures for found, not found, denied, invalid, incomplete/outdated data, unavailable and timeout; use opaque references and source metadata.",
+      "business_value": "Make lookup integration and negative-path verification repeatable.",
+      "priority": "M",
+      "sequence": 9,
+      "requirements": [
+        "REQ-003",
+        "REQ-015",
+        "REQ-016"
+      ],
+      "parent": "AONE-E01",
+      "depends_on": [
+        "AONE-S01"
+      ],
+      "labels": [
+        "aone-s04",
+        "advisorone-rfc-001"
+      ]
+    },
+    {
+      "external_id": "AONE-S05",
+      "type": "Story",
+      "title": "Look up and confirm existing customer facts",
+      "description": "Use scoped adapter; display permitted source/freshness and distinguish not found, denied and failure; confirm missing/conflicting facts without writeback or silent prospect fallback.",
+      "business_value": "Reduce repeated capture without compromising master records.",
+      "priority": "M",
+      "sequence": 10,
+      "requirements": [
+        "REQ-001",
+        "REQ-003",
+        "REQ-015",
+        "REQ-016"
+      ],
+      "parent": "AONE-E01",
+      "depends_on": [
+        "AONE-S03",
+        "AONE-S04"
+      ],
+      "labels": [
+        "aone-s05",
+        "advisorone-rfc-001"
+      ]
+    },
+    {
+      "external_id": "AONE-S06",
+      "type": "Story",
+      "title": "Capture prospect facts and reuse confirmed shared information",
+      "description": "Explicit prospect journey; validate, minimise and store confirmed immutable fact snapshots reusable across permitted product sessions.",
+      "business_value": "Capture once and reuse safe facts.",
+      "priority": "M",
+      "sequence": 11,
+      "requirements": [
+        "REQ-002",
+        "REQ-003",
+        "REQ-010",
+        "REQ-016",
+        "REQ-019"
+      ],
+      "parent": "AONE-E01",
+      "depends_on": [
+        "AONE-S03",
+        "AONE-S05"
+      ],
+      "labels": [
+        "aone-s06",
+        "advisorone-rfc-001"
+      ]
+    },
+    {
+      "external_id": "AONE-S07",
+      "type": "Task",
+      "title": "Review synthetic life product rules and independent golden fixtures",
+      "description": "Resolve D-005 with product owner: product constraints, allowed options, question/referral precedence, exact rounding/valuation context, validity and independent expected cents. Retain source version and review record; no real pricing.",
+      "business_value": "Make financial behaviour testable before implementation.",
+      "priority": "M",
+      "sequence": 12,
+      "requirements": [
+        "REQ-007",
+        "REQ-008",
+        "REQ-009",
+        "REQ-013",
+        "REQ-014"
+      ],
+      "parent": "AONE-E02",
+      "depends_on": [],
+      "labels": [
+        "aone-s07",
+        "advisorone-rfc-001",
+        "spike"
+      ]
+    },
+    {
+      "external_id": "AONE-S08",
+      "type": "Story",
+      "title": "Validate and select immutable effective life pricing release",
+      "description": "Load reviewed synthetic package using trusted server context, effective windows, digest/provenance and integrity checks; fail closed on invalid/missing configuration.",
+      "business_value": "Prevent tampered or mixed rules.",
+      "priority": "M",
+      "sequence": 13,
+      "requirements": [
+        "REQ-007",
+        "REQ-013",
+        "REQ-014",
+        "REQ-016"
+      ],
+      "parent": "AONE-E02",
+      "depends_on": [
+        "AONE-S01",
+        "AONE-S07"
+      ],
+      "labels": [
+        "aone-s08",
+        "advisorone-rfc-001"
+      ]
+    },
+    {
+      "external_id": "AONE-S09",
+      "type": "Story",
+      "title": "Evaluate life facts and return dynamic questions or referrals",
+      "description": "Implement typed engine contract and decision precedence; validate options; actionable question IDs, explicit referral/unavailable/invalid outcomes and no infinite unchanged-input rounds.",
+      "business_value": "Progressively gather only needed information.",
+      "priority": "M",
+      "sequence": 14,
+      "requirements": [
+        "REQ-004",
+        "REQ-008",
+        "REQ-009"
+      ],
+      "parent": "AONE-E02",
+      "depends_on": [
+        "AONE-S07",
+        "AONE-S08"
+      ],
+      "labels": [
+        "aone-s09",
+        "advisorone-rfc-001"
+      ]
+    },
+    {
+      "external_id": "AONE-S10",
+      "type": "Story",
+      "title": "Calculate and reproduce synthetic term-life premiums",
+      "description": "Implement exact Decimal computation against reviewed rules; preserve input/release/valuation/engine/precision provenance; no premium for non-priced outcome; validate independent golden and property cases.",
+      "business_value": "Reproduce correct version-pinned indicative quotes.",
+      "priority": "M",
+      "sequence": 15,
+      "requirements": [
+        "REQ-007",
+        "REQ-014"
+      ],
+      "parent": "AONE-E02",
+      "depends_on": [
+        "AONE-S08",
+        "AONE-S09"
+      ],
+      "labels": [
+        "aone-s10",
+        "advisorone-rfc-001"
+      ]
+    },
+    {
+      "external_id": "AONE-S11",
+      "type": "Story",
+      "title": "Review, activate and revert synthetic pricing packages",
+      "description": "Authorised package validation, approval and effective selection/revert with regression evidence and protected activation audit; historic results unchanged.",
+      "business_value": "Change products without UI rule changes.",
+      "priority": "M",
+      "sequence": 16,
+      "requirements": [
+        "REQ-013",
+        "REQ-014",
+        "REQ-016"
+      ],
+      "parent": "AONE-E02",
+      "depends_on": [
+        "AONE-S08",
+        "AONE-S10",
+        "AONE-S02"
+      ],
+      "labels": [
+        "aone-s11",
+        "advisorone-rfc-001"
+      ]
+    },
+    {
+      "external_id": "AONE-S12",
+      "type": "Story",
+      "title": "Configure a supported product and route typed quote evaluations",
+      "description": "Create one-product sessions; validate configuration and route to designated engine contract; normalise outcomes without recalculating financial values.",
+      "business_value": "Unify product evaluation behind one interface.",
+      "priority": "M",
+      "sequence": 17,
+      "requirements": [
+        "REQ-002",
+        "REQ-004",
+        "REQ-005"
+      ],
+      "parent": "AONE-E03",
+      "depends_on": [
+        "AONE-S06",
+        "AONE-S09"
+      ],
+      "labels": [
+        "aone-s12",
+        "advisorone-rfc-001"
+      ]
+    },
+    {
+      "external_id": "AONE-S13",
+      "type": "Story",
+      "title": "Complete iterative life questions and present an initial quote",
+      "description": "Render typed question options/validation without pricing rules; advance answers, distinguish referral from technical error and show synthetic/non-binding terms.",
+      "business_value": "Let advisers complete the life quote journey.",
+      "priority": "M",
+      "sequence": 18,
+      "requirements": [
+        "REQ-005",
+        "REQ-007",
+        "REQ-008",
+        "REQ-009",
+        "REQ-011",
+        "REQ-019"
+      ],
+      "parent": "AONE-E03",
+      "depends_on": [
+        "AONE-S10",
+        "AONE-S12"
+      ],
+      "labels": [
+        "aone-s13",
+        "advisorone-rfc-001"
+      ]
+    },
+    {
+      "external_id": "AONE-S14",
+      "type": "Story",
+      "title": "Persist and refine immutable quote revisions and history",
+      "description": "Persist evaluated facts, status, conditions, validity and source provenance; new input creates new revision; protect against stale/concurrent duplicate writes; never overwrite successful quote.",
+      "business_value": "Allow safe refinement and reproducibility.",
+      "priority": "M",
+      "sequence": 19,
+      "requirements": [
+        "REQ-002",
+        "REQ-010",
+        "REQ-014",
+        "REQ-016"
+      ],
+      "parent": "AONE-E03",
+      "depends_on": [
+        "AONE-S12",
+        "AONE-S10"
+      ],
+      "labels": [
+        "aone-s14",
+        "advisorone-rfc-001"
+      ]
+    },
+    {
+      "external_id": "AONE-S15",
+      "type": "Story",
+      "title": "Present quote terms, history and valid preferred revision",
+      "description": "Display authoritative values, supplied fees/conditions and validity; unknown fee not zero; choose one current valid same-session priced revision atomically, preserve selection history and give authorised handoff reference without application submission.",
+      "business_value": "Support clear presentation and controlled preference.",
+      "priority": "M",
+      "sequence": 20,
+      "requirements": [
+        "REQ-002",
+        "REQ-011",
+        "REQ-012",
+        "REQ-016",
+        "REQ-019"
+      ],
+      "parent": "AONE-E03",
+      "depends_on": [
+        "AONE-S13",
+        "AONE-S14"
+      ],
+      "labels": [
+        "aone-s15",
+        "advisorone-rfc-001"
+      ]
+    },
+    {
+      "external_id": "AONE-S16",
+      "type": "Task",
+      "title": "Provide synthetic Endowment HTTP API contract and fixtures",
+      "description": "Mock contribution/term/illustration, conditions, currency, source fees where supplied and validity; typed questions/errors, delay and invalid response. No real actuarial investment calculation.",
+      "business_value": "Enable contract and fault tests of an external engine.",
+      "priority": "M",
+      "sequence": 21,
+      "requirements": [
+        "REQ-015",
+        "REQ-021"
+      ],
+      "parent": "AONE-E04",
+      "depends_on": [
+        "AONE-S01"
+      ],
+      "labels": [
+        "aone-s16",
+        "advisorone-rfc-001"
+      ]
+    },
+    {
+      "external_id": "AONE-S17",
+      "type": "Story",
+      "title": "Integrate mock Endowment API and map authoritative outcomes",
+      "description": "Real HTTP adapter, request validation and response/error mapping; preserve source values, conditions and fees; safe timeout/invalid response behaviour.",
+      "business_value": "Show external engine integration without duplicated calculation.",
+      "priority": "M",
+      "sequence": 22,
+      "requirements": [
+        "REQ-005",
+        "REQ-011",
+        "REQ-015",
+        "REQ-021"
+      ],
+      "parent": "AONE-E04",
+      "depends_on": [
+        "AONE-S12",
+        "AONE-S16"
+      ],
+      "labels": [
+        "aone-s17",
+        "advisorone-rfc-001"
+      ]
+    },
+    {
+      "external_id": "AONE-S18",
+      "type": "Story",
+      "title": "Complete a cross-product endowment quote journey",
+      "description": "Reuse permitted shared facts, render missing questions and quote details; keep distinct sessions, valid preference and previous life success if endowment fails.",
+      "business_value": "Deliver the unified intermediary experience.",
+      "priority": "M",
+      "sequence": 23,
+      "requirements": [
+        "REQ-003",
+        "REQ-010",
+        "REQ-011",
+        "REQ-012",
+        "REQ-019",
+        "REQ-021"
+      ],
+      "parent": "AONE-E04",
+      "depends_on": [
+        "AONE-S06",
+        "AONE-S15",
+        "AONE-S17"
+      ],
+      "labels": [
+        "aone-s18",
+        "advisorone-rfc-001"
+      ]
+    },
+    {
+      "external_id": "AONE-S19",
+      "type": "Story",
+      "title": "Capture correlated technical failures and durable exceptions",
+      "description": "Implement shared safe outcome mapping, correlation, error codes, durable scoped exception records where possible and fallback telemetry when persistence fails; distinguish normal business outcomes.",
+      "business_value": "Make integration and platform failures visible.",
+      "priority": "M",
+      "sequence": 24,
+      "requirements": [
+        "REQ-015",
+        "REQ-016",
+        "REQ-021"
+      ],
+      "parent": "AONE-E05",
+      "depends_on": [
+        "AONE-S05",
+        "AONE-S12"
+      ],
+      "labels": [
+        "aone-s19",
+        "advisorone-rfc-001"
+      ]
+    },
+    {
+      "external_id": "AONE-S20",
+      "type": "Story",
+      "title": "Investigate and safely retry or resolve processing exceptions",
+      "description": "Provide authorised triage, bounded idempotent retry, input/release/validity revalidation and resolution audit. Changed context is new evaluation, no duplicate effects; preserve successful quote.",
+      "business_value": "Recover failed work safely instead of losing it.",
+      "priority": "M",
+      "sequence": 25,
+      "requirements": [
+        "REQ-010",
+        "REQ-012",
+        "REQ-015",
+        "REQ-016"
+      ],
+      "parent": "AONE-E05",
+      "depends_on": [
+        "AONE-S14",
+        "AONE-S19",
+        "AONE-S17"
+      ],
+      "labels": [
+        "aone-s20",
+        "advisorone-rfc-001"
+      ]
+    },
+    {
+      "external_id": "AONE-S21",
+      "type": "Story",
+      "title": "Record protected consequential audit events and safe metrics",
+      "description": "Complete audit for lookup, revisions, preference, release and recovery; redacted diagnostic events for latency, abandonment, referral/failure and support effort without raw facts. No actual conversion claim.",
+      "business_value": "Supply evidence for audit and improvement.",
+      "priority": "M",
+      "sequence": 26,
+      "requirements": [
+        "REQ-015",
+        "REQ-016",
+        "REQ-017"
+      ],
+      "parent": "AONE-E05",
+      "depends_on": [
+        "AONE-S11",
+        "AONE-S15",
+        "AONE-S20"
+      ],
+      "labels": [
+        "aone-s21",
+        "advisorone-rfc-001"
+      ]
+    },
+    {
+      "external_id": "AONE-S22",
+      "type": "Task",
+      "title": "Verify critical journeys, accessibility and conformance evidence",
+      "description": "Validate keyboard/focus/labels/status, scope denial, immutable history, golden values, contracts, recovery and cross-product E2E; map requirements/invariants through story tests and CI. Earlier stories own their tests; this verifies integrated journey.",
+      "business_value": "Demonstrate end-to-end requirements and usability.",
+      "priority": "M",
+      "sequence": 27,
+      "requirements": [
+        "REQ-001",
+        "REQ-007",
+        "REQ-010",
+        "REQ-012",
+        "REQ-014",
+        "REQ-015",
+        "REQ-016",
+        "REQ-019",
+        "REQ-021"
+      ],
+      "parent": "AONE-E05",
+      "depends_on": [
+        "AONE-S18",
+        "AONE-S20",
+        "AONE-S21"
+      ],
+      "labels": [
+        "aone-s22",
+        "advisorone-rfc-001"
+      ]
+    },
+    {
+      "external_id": "AONE-S23",
+      "type": "Task",
+      "title": "Benchmark agreed synthetic workload and resilience",
+      "description": "Confirm D-007 workload/thresholds; measure p95 engine and platform latency, separate dependency/human durations, exercise fault/recovery and record repeatable evidence. Hosted restore targets excluded until authorised.",
+      "business_value": "Evaluate experiment-specific latency and reliability.",
+      "priority": "M",
+      "sequence": 28,
+      "requirements": [
+        "REQ-015",
+        "REQ-017",
+        "REQ-018"
+      ],
+      "parent": "AONE-E05",
+      "depends_on": [
+        "AONE-S22"
+      ],
+      "labels": [
+        "aone-s23",
+        "advisorone-rfc-001"
+      ]
+    }
+  ]
 }
