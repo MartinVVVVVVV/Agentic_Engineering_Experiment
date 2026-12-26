@@ -37,3 +37,5 @@ No check is approved/configured by this template alone.
 AI applications: follow ENGINEERING-STACK.md section 2.10.1 for automated offline and approved live gold-dataset evaluations by environment. Record metrics, critical safety thresholds, versions, evidence, baseline and limitations.
 
 L0 workflow: .github/workflows/level-0.yml. GitHub Actions pins: checkout v7.0.1 (3d3c42e5aac5ba805825da76410c181273ba90b1); dependency-review-action v5.0.0 (a1d282b36b6f3519aa1f3fc636f609c47dddb294). Release commit signatures verified via GitHub API; human should review before merge. Dependency review blocks introduced high/critical vulnerabilities; no application test or coverage claim. Record hosted check URLs and enforce observed checks after validation. Reconcile installed CodeQL languages and results separately.
+
+Specification conformance: use Gherkin for behavioural criteria, Hypothesis with pytest for applicable Python business invariants and focused contract/schema checks when affected. Trace approved RFC requirement/rule IDs through tests and PR/CI evidence. Activation follows existing 2.7.3 levels; no placeholder tests or additional universal CI gate.

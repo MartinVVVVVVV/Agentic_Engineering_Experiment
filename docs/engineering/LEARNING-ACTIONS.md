@@ -31,7 +31,7 @@ This is a project learning backlog, not a record of completed integrations. Keep
 | LEARN-021 | P1 | AI accuracy/safety evaluation | Synthetic gold dataset, field-level and clause metrics, critical-safety thresholds, offline and approved live suites, deliberate regression and pre-prod evidence | Open |
 | LEARN-022 | P1 | Export versioned engineering standards repository | Reviewed initial private repo or synthetic public sandbox, scan, ruleset, tag/commit, bootstrap consumer records version | Open |
 | LEARN-023 | P0 | Verify Codex-first workstation and connections | VS Code extension and standalone CLI use same intended repo; reviewed versions, permissions, gh repo read, Jira issue read, Slack synthetic read and one approved test post; native Jira/GitHub traceability, draft PR, redacted log/evidence; Claude setup optional and separately checked | Open |
-| LEARN-024 | P2 | Agent memory and ontologies | Evaluate session context, durable repo memory/lessons/handoffs, semantic retrieval and domain ontology (entities, relationships, rules, vocabulary, provenance); use synthetic financial-services examples, compare baseline vs optional retrieval for context tokens, accuracy/staleness and access controls. Document governance/retention, deletion, provenance, evaluation, cross-provider portability and when a graph/vector store is justified. No external memory DB by default | Open |
+| LEARN-024 | P2 | Agent memory and ontologies | Repository glossary/domain model and provider-independent Git/Jira memory adopted; validate sufficient retrieval, handoffs and usage with real stories; advanced semantic retrieval only if needed | Validate in practice |
 | LEARN-025 | P2 | Evaluate Slack-triggered agent execution | First verify active-agent MCP read/post; compare approved Codex Cloud Slack integration vs local authenticated bot/Socket Mode, scope/identity, no arbitrary commands, approval, replay protection, logs, quotas and recovery. No autonomous execution enabled | Open |
 
 ## 2. Jira Definition of Ready (learning example; live checklist on Jira)
@@ -77,7 +77,7 @@ Derive unit boundary tests just below/above R1,000, invalid values, approved rou
 
 Official GitHub for Atlassian integration first; test Jira-keyed development links. Codex is the initial implementation client, with portable product skills for Claude Code too. MCP additions require separate approval.
 
-Human-approved discovery → PRFAQ → RFC → Product Agent skeleton backlog → local validator/dry-run → human approval → Jira reconciliation → Product Agent drafts Gherkin and DoR → human approves → repository .feature file and test plan → developer/QA test-first build → GitHub PR with story key and evidence → GitHub Actions results → reviewed Jira story status update.
+Human-approved PRFAQ → consolidated RFC → Product Agent skeleton backlog → local validator/dry-run → human approval → Jira reconciliation → Product Agent drafts Gherkin and DoR → human approves → repository .feature file and test plan → developer/QA test-first build → GitHub PR with story key and evidence → GitHub Actions results → reviewed Jira story status update.
 
 Learning sequence:
 1. Inventory available approved MCP connectors/servers; compare publisher, maintenance, verified versions, licenses, security history and scopes.

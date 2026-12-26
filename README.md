@@ -10,3 +10,5 @@ Scaffold only: reviewed dependency setup and CI templates are generated, not act
 GitHub prerequisite: install and authorize the ChatGPT/Codex GitHub App on the owning account for this repository; if using Claude remote GitHub features, authorize the relevant Claude GitHub App too. Limit access to selected repositories. Local Codex/Claude CLI sign-in and approved Git/gh authentication are separate. New repo provisioning uses docs/engineering/COMMANDS.md section 1.1 (GitHub CLI fallback when MCP cannot create repos).
 
 Jira setup and sync are not configured. Validate a completed backlog locally; the blank plan intentionally fails until approved inputs are entered.
+
+Project vocabulary and domain relationships: [glossary](docs/product/GLOSSARY.md), [domain model](docs/product/DOMAIN-MODEL.md). Both are proposed reference maps derived from RFC v0.3, not product approvals. Consult relevant entries for every domain-affecting story.

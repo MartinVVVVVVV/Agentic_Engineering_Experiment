@@ -10,7 +10,7 @@ import json, pathlib, re, shutil, subprocess, sys
 v=json.loads(pathlib.Path(sys.argv[1]).read_text())
 root=pathlib.Path.cwd()
 required={"frontend":{"eslint","@eslint/js","typescript","typescript-eslint","prettier","vitest","@vitest/coverage-v8"},
-          "backend":{"ruff","pytest","pytest-cov","testcontainers"}}
+          "backend":{"ruff","pytest","pytest-cov","hypothesis","testcontainers"}}
 if set(v) != set(required):
     sys.exit("Expected frontend and backend version maps.")
 for component, expected in required.items():

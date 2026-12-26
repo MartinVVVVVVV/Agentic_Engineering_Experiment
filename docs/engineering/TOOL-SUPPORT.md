@@ -203,7 +203,7 @@ gh repo create OWNER/engineering-standards --private --source=. --remote=origin 
 If target already exists, clone it first; create a branch, copy reviewed files, open a PR; never overwrite history. Private repository needs GH entitlement review; public learning alternative only with synthetic/non-confidential content. Set protections, then tag an approved snapshot (e.g. v0.9). Use a verified tag and record exact source commit in each project's docs/engineering/STANDARDS-ORIGIN.md; upgrades via reviewed PR, never silently overwrite.
 
 ## 2. Per-project setup
-From the complete reviewed standards checkout or extracted v0.9 bundle (all sibling Markdown, skill and importer files):
+From the complete reviewed standards checkout or extracted v0.10 bundle (all sibling Markdown, skill and importer files):
 ```bash
 bash bootstrap-repo.sh ../contract-management
 cd ../contract-management
@@ -225,19 +225,29 @@ Follow steps 1.4 and 1.6 for provider-specific Atlassian OAuth commands; 1.5 for
 
 ## 5. Getting product documents from ChatGPT or Claude into Git
 Preferred: ask AI UI to export approved Markdown, save to local application checkout on a new docs branch, inspect diffs, commit and PR using Git/gh. Template paths:
-- discovery → docs/product/PRODUCT-DISCOVERY.md
 - press release + FAQ → docs/product/PRFAQ.md
 - approved RFC → docs/architecture/rfcs/RFC-001.md
-- agent's design → docs/architecture/SOLUTION-DESIGN.md
-- ERD/dictionary → docs/data/; threat model → docs/security/THREAT-MODEL.md
+- solution design, draft ERD and threat model → designated sections within RFC
+- glossary/domain model → docs/product/; living ERD/dictionary → docs/data/ during build
 
-If the approved AI interface exposes actual GitHub write tools, ask: “In OWNER/REPO, from current main SHA, create docs/product-contract-management branch; put the approved Markdown in the three exact paths; open a draft PR; show URLs/diff; do not merge.” Verify connector can create branches, write files and PRs (official GitHub MCP has relevant tools; client might be read-only). Check GitHub signed-commit policies. Read back files/diff and human approve; fetch locally after merge. If chat lacks write access, download Markdown and copy locally instead. The four standalone .skill.md files can be uploaded as reference/imported where the chat client supports skills; skill definitions have a chat-friendly Markdown outline if no repo is attached. Skills in CLI repository don't automatically appear in browser-chat clients. Import/upload reviewed templates/skill files if UI supports custom skills or paste a relevant template into the conversation; no sensitive data; approval records in Git.
+If the approved AI interface exposes actual GitHub write tools, ask: “In OWNER/REPO, from current main SHA, create docs/product-contract-management branch; put the approved Markdown in the approved exact PRFAQ/RFC paths; open a draft PR; show URLs/diff; do not merge.” Verify connector can create branches, write files and PRs (official GitHub MCP has relevant tools; client might be read-only). Check GitHub signed-commit policies. Read back files/diff and human approve; fetch locally after merge. If chat lacks write access, download Markdown and copy locally instead. The four standalone .skill.md files can be uploaded as reference/imported where the chat client supports skills; skill definitions have a chat-friendly Markdown outline if no repo is attached. Skills in CLI repository don't automatically appear in browser-chat clients. Import/upload reviewed templates/skill files if UI supports custom skills or paste a relevant template into the conversation; no sensitive data; approval records in Git.
 
 ## 6. Jira project + backlog automation
 Ask agent “Set up approved CM project and sync the approved RFC backlog in Jira.” It reads AGENTS.md, uses project metadata before write and runs the local validator. Approve a single explicit project-create operation (site, key, name, template, lead, permission) and backlog batch hash/target/operations; not each story. Native MCP may expose project discovery and issue create/update/link operations; inspect current capabilities, do not assume project creation exists. If absent, use Jira Cloud UI once or authorised Jira REST v3 POST /rest/api/3/project (site-admin and supported template, verify current payload with official docs). Read project by key before create and after ambiguous failure; no blind retry. Use separate narrowly scoped normal issue identity for backlog. Jira API docs: https://developer.atlassian.com/cloud/jira/platform/rest/v3/api-group-projects/ and https://developer.atlassian.com/cloud/jira/platform/rest/v3/api-group-issues
 Agent applies approved batch through supported MCP tools or REST: validate IDs, project, issue type/field metadata, ADF description for REST v3, parent epic first, children next, then links. See docs/product/JIRA-AUTOMATION.md. Reconcile by stable label/external ID, record returned keys/check outcomes. The validator is local; no generic live sync script is claimed (tenant-specific workflows/fields and auth need first integration exercise). Never create invented keys.
 
 ## 7. GitHub Actions and GHAS per repo
+### 7.0 Automate repository administration from macOS
+
+GitHub MCP does not provide repository administration writes. Use the authenticated local GitHub CLI via the reviewed `scripts/setup-github-security.py` helper for a public synthetic solo sandbox. It refuses private repositories, forks, non-main defaults and insufficient admin access; it never changes visibility, adds bypass actors, enables paid/AI account features or merges. Corporate/private repositories need their separately approved security configuration and approval rules.
+
+1. Verify `gh auth status --hostname github.com`, repo ownership and visibility. Never paste tokens into an agent. Run plan-only first:
+   ```bash
+   python3 scripts/setup-github-security.py --repo OWNER/REPO
+   ```
+2. Review the exact API operations and manual items. If a new repository has no advanced CodeQL configuration, explicitly add `--enable-codeql` to the plan. Independently verify CodeQL results after setup (configuration can be asynchronous). After the first successful Level 0 PR, add `--ci-sha FULL_PR_HEAD_SHA` to plan the initial ruleset using observed successful check names; existing rulesets are preserved and require manual review.
+3. Human approves the displayed SHA256; repeat the exact plan options with `--apply PLAN_SHA256`. The script re-reads state, rejects a changed plan, applies only necessary API writes, and re-reads settings afterwards. On any failure, inspect actual state and re-plan; do not blindly retry. Record results and remaining manual gates. The helper covers secret scanning/push protection, Dependabot alerts/security updates, default read-only Actions permissions, optional CodeQL default setup, and initial Level 0 ruleset. It deliberately does not overwrite existing rulesets or advanced scanning; verify dependency graph, code scanning merge protection, Actions allowlist, AI/agent app installation and scan evidence manually. See 7.1–7.3.
+
 ### 7.1 Enable GHAS and repository security (admin, once per repo)
 
 Verify owner/repo, human admin authorisation, visibility and entitlements. Use GitHub UI or an explicitly authorised gh REST operation; tested ChatGPT connector does not expose these admin settings. No new billing or permission grants without approval. Public learning repos contain synthetic data only.
@@ -292,3 +302,6 @@ Main locally does not update when remote merges; fetch alone updates remote-trac
 
 ## 9. First acceptance exercise
 First complete the Codex connection sequence in section 1. Use synthetic CM project. Verify skill discovery, document PR, Jira integration and duplicate-safe retry, worktree, start/finish log, successful unit/integration CI, intentionally failing test, security alert exercise (synthetic non-secret test), remediation, merge/pull. Record exact versions, permissions and evidence in LEARNING-ACTIONS.md. Test only with authorised data.
+
+## Context tooling and Jira memory
+Use native search/rg/Git and scoped Jira/GitHub retrieval; stable context caching and client usage reporting only where supported. At story completion/block or meaningful transfer confirm authorised Jira comment access on the actual issue; post concise factual evidence links and read back. If not authorised or connector unavailable, leave a draft and report pending; no blind retries or status changes. No vector DB, graph DB, external memory service or automatic agent swapping as a prerequisite.
