@@ -1,0 +1,36 @@
+[project]
+name = "advisorone-backend"
+version = "0.1.0"
+requires-python = ">=3.13,<3.14"
+dependencies = [
+  "fastapi==0.168.5",
+  "psycopg[binary]==3.3.11",
+  "uvicorn==0.58.0",
+]
+
+[dependency-groups]
+dev = [
+  "httpx==0.29.0",
+  "pytest==9.2.0",
+  "pytest-bdd==9.0.1",
+  "pytest-cov==7.1.0",
+  "ruff==0.17.8",
+  "testcontainers==4.16.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "--strict-markers"
+markers = [
+  "AE-6: application and persistence foundation",
+  "AE-6-01: application startup and database integration",
+  "AE-6-02: safe database failure",
+  "AE-6-03: independent test databases",
+]
+
+[tool.ruff]
+target-version = "py313"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]

@@ -1,0 +1,59 @@
+name: Application foundation
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  application-foundation:
+    name: Application foundation checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24.16.0"
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: frontend/package.json
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.14.0"
+          python-version: "3.13.18"
+      - name: Install locked frontend dependencies
+        working-directory: frontend
+        run: pnpm install --frozen-lockfile --ignore-scripts --strict-peer-dependencies
+      - name: Frontend checks
+        working-directory: frontend
+        run: |
+          pnpm lint
+          pnpm format:check
+          pnpm typecheck
+          pnpm test:unit
+          pnpm build
+      - name: Install locked backend wheels
+        working-directory: backend
+        run: uv sync --locked --no-build
+      - name: Backend checks
+        working-directory: backend
+        run: |
+          uv run --no-sync ruff check app tests
+          uv run --no-sync ruff format --check app tests
+          uv run --no-sync pytest tests/unit --cov=app --cov-branch --cov-fail-under=80
+      - name: Local HTTP and PostgreSQL acceptance
+        run: |
+          frontend/node_modules/.bin/next start frontend --hostname 127.0.0.1 --port 3100 &
+          frontend_pid=$!
+          trap 'kill "$frontend_pid" 2>/dev/null || true' EXIT
+          curl --fail --silent --output /dev/null --retry 20 --retry-connrefused \
+            --retry-delay 1 --max-time 2 http://127.0.0.1:3100/
+          cd backend
+          uv run --no-sync pytest tests/acceptance -q
