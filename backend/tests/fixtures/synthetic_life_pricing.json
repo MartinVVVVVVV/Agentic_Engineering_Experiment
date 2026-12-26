@@ -1,0 +1,24 @@
+{
+  "release_id": "synthetic-2026-v1",
+  "manifest_sha256": "0858721b4082633bc885de0399fc5542d91a122e5e3ab943bdd272e2646ab874",
+  "valuation_date": "2026-12-24",
+  "valid_until_exclusive": "2027-01-23",
+  "defaults": {
+    "age": 35,
+    "cover_amount": 1000000,
+    "term_years": 20,
+    "tobacco": "no",
+    "occupation": "office",
+    "health_disclosure": "no",
+    "hazardous_activity": "no"
+  },
+  "cases": [
+    {"id": "GF-01", "overrides": {}, "expected_cents": 39029},
+    {"id": "GF-02", "overrides": {"tobacco": "yes"}, "expected_cents": 60665},
+    {"id": "GF-03", "overrides": {"occupation": "physical"}, "expected_cents": 50709},
+    {"id": "GF-04", "overrides": {"age": 45}, "expected_cents": 77447},
+    {"id": "GF-05", "overrides": {"cover_amount": 2000000}, "expected_cents": 72777},
+    {"id": "GF-06", "overrides": {"age": 18, "cover_amount": 100000, "term_years": 5}, "expected_cents": 9000},
+    {"id": "GF-07", "overrides": {"age": 65, "cover_amount": 5000000, "term_years": 10}, "expected_cents": 1282177}
+  ]
+}
