@@ -1,23 +1,47 @@
-# AdvisorOne glossary
+# AdvisorOne glossary — canonical domain language
 
-Status: **Proposed for review; not approved requirements.** Derived from RFC-001 v0.3 ([source](../architecture/rfcs/RFC-001.md), sections and IDs below). Use with the reviewed source, not as a substitute for its rules. Confirm material meanings and unknowns in the consolidated RFC/story review; use stable concept IDs in the [domain model](DOMAIN-MODEL.md).
+Status: Proposed for human review (RFC v0.3 authorised for skeleton planning only; this document does not approve material semantics).  
+Scope / bounded context: AdvisorOne synthetic life and mock Customer/Endowment quoting; no real data, advice, binding offers, application submission or production integrations.  
+Authority / reviewed revision: [RFC-001 v0.3](../architecture/rfcs/RFC-001.md) at Git commit `28b0186cf5b6f38b309bd9eec0e094df13bb2f98`, blob `1b58c3b5c253fa33c9dce919dbad8b60280d248a`; [approved PRFAQ v1.0](PRFAQ.md) blob `e1874ba2650f8fecaf5ff8890cb3901aa8bd209b`; [synthetic life specification v0.1](life-quote-engine/AdvisorOne-Life-Quote-Engine-Spec-v0.1.md) blob `cace1cbc8d9d5cff611b604b33bbc193ec94eb50` (candidate rules only). Source shorthand in tables refers to those exact revisions.
 
-| ID | Term | Meaning / boundary | Source |
-|---|---|---|---|
-| CON-001 | Adviser access scope | Authenticated intermediary's permitted practice/adviser scope; not authority to access all customer records. | §6; REQ-001 |
-| CON-002 | External customer reference | Optional opaque reference to a Customer API record; API remains master, no separate customer master. A failed lookup is not a prospect. | §5.2, §6; REQ-003, INV-01 |
-| CON-003 | Quote workspace | Authorised context for one customer or prospect, confirmed shared facts and multiple product sessions. | §6; REQ-002/003 |
-| CON-004 | Client fact snapshot | Immutable quote-relevant confirmed facts and freshness/source; distinct from the external master. | §6; INV-02 |
-| CON-005 | Product definition | Supported product/options; life owns configuration, mock endowment external contract governs its values. | §6; REQ-004/005 |
-| CON-006 | Quote session | Workspace's product-specific journey; may produce multiple evaluated revisions. | §6; REQ-002/010 |
-| CON-007 | Quote revision | Immutable evaluated snapshot, typed outcome, provenance, validity and source-supplied conditions; not a policy or binding application. | §6; REQ-010/011/012 |
-| CON-008 | Pricing rule release | Trusted immutable life pricing package with version/digest, effective dates and approval evidence; not endowment pricing. | §5.3, §6; REQ-013/014, INV-04 |
-| CON-009 | Quote preference | Authorised selection of a specific current valid priced revision per product session; historical selections retained; not an application. | §6; REQ-012 |
-| CON-010 | Processing exception | Durable record of technical fault and safe recovery context; not a normal business referral or question. | §6, §8.1; REQ-015, INV-05 |
-| CON-011 | Audit event | Protected action evidence, scope, reference, time and correlation; not raw diagnostic logging. | §6; REQ-016, INV-07 |
-| CON-012 | Quote orchestrator | Routes evaluation to designated engine and normalises outcomes; does not calculate authoritative product values. | §5.2; REQ-005, INV-03 |
-| CON-013 | Premium | Priced life-engine output in product currency; not endowment contribution or a quote with missing required facts. | §5.3; REQ-007/011 |
-| CON-014 | Business outcome | QUOTED, INFORMATION_REQUIRED, REFERRAL_REQUIRED or UNAVAILABLE; INVALID_REQUEST and TECHNICAL_ERROR are distinct errors. | §5.3; REQ-008/009/015 |
-| CON-015 | Endowment mock API | Synthetic external HTTP quote adapter; not a live investment engine or guaranteed return. | §5.2; REQ-021 |
+| Concept ID | Canonical term | Definition and boundaries | Aliases / distinct concepts | Context | Source / revision | Status |
+|---|---|---|---|---|---|---|
+| CON-001 | Financial adviser | Authenticated intermediary who conducts the quoting journey, subject to authorised scope. | Intermediary; not customer or underwriter | AdvisorOne quoting | RFC §2, REQ-001 | proposed |
+| CON-002 | Adviser access scope | Permitted practice/adviser context enforced for every object operation; identity does not itself grant access. | Authorised scope; sharing policy unresolved | AdvisorOne quoting | RFC §6, REQ-001, D-006 | proposed |
+| CON-003 | Customer | Existing customer whose permitted quote facts may be obtained from external system of record. | Client; distinguish prospect and life insured | AdvisorOne quoting | RFC §2, REQ-003, INV-01 | proposed |
+| CON-004 | Prospective customer | Customer context started by explicit prospect entry without relying on existing master lookup. | Prospect; not a failed lookup | AdvisorOne quoting | RFC §2, §5.2, REQ-003 | proposed |
+| CON-005 | External customer reference | Opaque external source reference, optional for workspace; never grants access or creates local master data. | Customer reference; supported format TBD | AdvisorOne quoting | RFC §5.2, §6, INV-01, D-006 | proposed |
+| CON-006 | Customer API | External master source simulated by a mock HTTP boundary; supplies permitted facts and explicit distinct outcomes; no writeback. | Mock Customer API; not local master | AdvisorOne quoting | RFC §2, §5.2, REQ-003 | proposed |
+| CON-007 | Quote workspace | Authorised customer/prospect context containing shared confirmed facts and product sessions. | Workspace; not a single product session | AdvisorOne quoting | RFC §6, REQ-002/003 | proposed |
+| CON-008 | Client fact snapshot | Immutable confirmed quote-relevant values with provenance/freshness and minimum permitted product answers. | Confirmed facts; distinct from transient source data | AdvisorOne quoting | RFC §6, INV-01/02 | proposed |
+| CON-009 | Product definition | Supported product identifiers/options and relevant engine-owned configuration; life and mock endowment in scope. | Product configuration; not quote result | AdvisorOne quoting | RFC §6, REQ-004/005 | proposed |
+| CON-010 | Quote session | One product-focused session within a workspace; retains evaluations and selection history. | Session; not workspace or one revision | AdvisorOne quoting | RFC §6, REQ-002/010/012 | proposed |
+| CON-011 | Quote revision | Immutable evaluated input/options and explicit outcome, source values/conditions, validity and provenance; non-priced attempts distinct from successful results. | Quote version; priced result is conditional | AdvisorOne quoting | RFC §6, REQ-010/014, INV-02 | proposed |
+| CON-012 | Quote engine | Designated authoritative calculation source; orchestrator normalises but does not calculate financial values. | Engine; distinct from orchestrator | AdvisorOne quoting | RFC §5.1, INV-03 | proposed |
+| CON-013 | Life quote engine | Deterministic synthetic term-life domain with typed evaluation contract and controlled rule versions; initially in-process domain plus API boundary. | Life engine; no real underwriting | AdvisorOne quoting | RFC §5.3, REQ-007/008/013/014 | proposed |
+| CON-014 | Endowment quote API | External engine simulated through HTTP fixtures providing synthetic quote terms and explicit error/question outcomes. | Mock Endowment API; not internal calculator | AdvisorOne quoting | RFC §5.2, REQ-021 | proposed |
+| CON-015 | Quote outcome | Typed evaluation result: QUOTED, INFORMATION_REQUIRED, REFERRAL_REQUIRED, UNAVAILABLE; INVALID_REQUEST and TECHNICAL_ERROR distinct error outcomes. | Status; business non-price distinct from technical fault | AdvisorOne quoting | RFC §5.3, INV-05 | proposed |
+| CON-016 | Quote question | Typed stable question identifier with options/validation requesting required information; engine controls rules. | Additional information request | AdvisorOne quoting | RFC REQ-008/009, §5.3 | proposed |
+| CON-017 | Referral | Explicit business outcome requiring further handling; neither decline nor technical failure. | REFERRAL_REQUIRED; no fabricated premium | AdvisorOne quoting | RFC REQ-009, INV-05 | proposed |
+| CON-018 | Pricing rule release | Immutable trusted version/digest with effective dates and approval evidence, pinned per priced life evaluation. | Pricing package; not caller-controlled path | AdvisorOne quoting | RFC §5.3, §6, INV-04 | proposed |
+| CON-019 | Valuation context | Trusted server-selected valuation date and associated calculation context; provenance includes engine build and precision policy. | Valuation date; distinct from user-entered answers | AdvisorOne quoting | RFC §5.3, REQ-014 | proposed |
+| CON-020 | Indicative synthetic quote | Priced QUOTED result containing authoritative source values, conditions and validity; explicitly non-binding. | Quote; no binding offer, issued policy or guaranteed return | AdvisorOne quoting | RFC REQ-011/012, INV-03 | proposed |
+| CON-021 | Preferred quote | Recorded selection of specific immutable same-session valid priced revision, actor/time; at most one current valid selection; past selections retained. | Preference; not submitted application | AdvisorOne quoting | RFC §6, REQ-012 | proposed |
+| CON-022 | Handoff reference | Authorised reference/view to the selected valid immutable quote revision and conditions; no downstream write. | Preferred quote reference; not new-business application | AdvisorOne quoting | RFC §5.2, REQ-012 | proposed |
+| CON-023 | Processing exception | Durable scoped technical-failure record when sufficiently identified and persistence available; attempts/state/recovery investigation evidence. | Exception register; not normal referral or question | AdvisorOne quoting | RFC §8.1, REQ-015 | proposed |
+| CON-024 | Correlation ID | Safe opaque identifier connecting operation, dependency, diagnostics and related exception without raw client facts. | Trace reference; not customer identifier | AdvisorOne quoting | RFC §8.1, INV-07 | proposed |
+| CON-025 | Audit event | Protected integrity-aware evidence of authorised consequential action with actor/scope/reference/time/correlation. | Audit record; distinct from diagnostic logs | AdvisorOne quoting | RFC §6, REQ-016 | proposed |
+| CON-026 | Quote orchestrator | Application module coordinating authorised lifecycle, fact confirmation, routing, outcome mapping and exception recovery; no financial calculation. | Orchestrator; not AI agent or workflow engine | AdvisorOne quoting | RFC §5.1, REQ-005/015 | proposed |
+| CON-027 | Life insured | Person whose life is being evaluated in synthetic term-life product; distinct from customer or adviser; one insured is candidate-product assumption. | Insured person; candidate details pending D-005 | AdvisorOne quoting | RFC §5.3; life spec §1 | proposed |
+| CON-028 | Quote validity | Source-backed period/conditions determining whether a priced revision can remain a current valid preference; life candidate duration pending review. | Expiry; not deletion of history | AdvisorOne quoting | RFC §5.3, REQ-012, D-005/006 | proposed |
+| CON-029 | Operational retry | Authorised bounded recovery of identified technical failure when idempotent and current inputs/release/validity permit; changed context means new evaluation. | Retry/replay; not automatic duplicate evaluation | AdvisorOne quoting | RFC §8.1, INV-06 | proposed |
+| CON-030 | Lifecycle event | Sanitised measurement event enabling latency, abandonment, referral/failure and support-friction analysis; not evidence of actual conversion. | Telemetry; distinct from protected audit event | AdvisorOne quoting | RFC §4, REQ-017, INV-07 | proposed |
 
-Maintain relevant terms and source links as the RFC and stories are approved; do not introduce product rules from this draft map. Record unresolved semantics in Jira/RFC. No actual customer data.
+## Open questions and decisions
+
+- D-005: synthetic product assumptions, rule precedence, precision, golden values and quote validity require review; no pricing values inferred.
+- D-006: practice/adviser sharing, lookup reference format, permitted/confirmed facts, retention/deletion, expiry/repricing and customer versus insured identity mapping remain unresolved.
+- D-007: benchmark workload and targets require confirmation; no claim of production performance or commercial improvement.
+- D-009: security-role threat review, residual risk and any hosted release require decisions. Do not mark affected stories Ready before applicable decisions. No implementation or release is authorised by this ontology.
+
+Maintain stable IDs, deprecate rather than recycle; use [DOMAIN-MODEL.md](DOMAIN-MODEL.md) and link RFC REQ/INV IDs for rules. Human approves material definitions with the relevant specification.
