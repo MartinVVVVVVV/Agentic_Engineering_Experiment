@@ -28,12 +28,14 @@ NO_STORE = {"Cache-Control": "no-store"}
 CALLBACK_PATH = "/api/v1/auth/callback"
 
 
-class HideOidcCallbackQuery(Filter):
+class HideSensitiveQuery(Filter):
     def filter(self, record: LogRecord) -> bool:
         args = record.args
         if isinstance(args, tuple) and len(args) == 5:
             address, method, target, version, status = args
-            if isinstance(target, str) and target.startswith("/api/v1/auth/"):
+            if isinstance(target, str) and target.startswith(
+                ("/api/v1/auth/", "/api/v1/life-quotes/")
+            ):
                 record.args = (
                     address,
                     method,
@@ -302,9 +304,7 @@ def session(
 
 @router.post("/logout", status_code=HTTPStatus.NO_CONTENT)
 def logout(request: Request) -> Response:
-    settings = load_settings()
-    if request.headers.get("origin") != settings.origin:
-        raise HTTPException(HTTPStatus.FORBIDDEN, "Request origin denied", NO_STORE)
+    require_same_origin(request)
     stores: AdviserSessions = request.app.state.adviser_sessions
     stores.sessions.get(request.cookies.get(SESSION_COOKIE, ""), consume=True)
     stores.sign_ins.get(request.cookies.get(FLOW_COOKIE, ""), consume=True)
@@ -312,3 +312,9 @@ def logout(request: Request) -> Response:
     for name in (SESSION_COOKIE, FLOW_COOKIE):
         response.delete_cookie(name, secure=True, httponly=True, samesite="lax")
     return response
+
+
+def require_same_origin(request: Request) -> None:
+    origin = load_settings().origin
+    if request.headers.getlist("origin") != [origin]:
+        raise HTTPException(HTTPStatus.FORBIDDEN, "Request origin denied", NO_STORE)
