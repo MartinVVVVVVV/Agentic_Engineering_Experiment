@@ -1,6 +1,6 @@
 # Testing strategy
 
-Status: template — populate and approve for this repository.
+Status: AE-6 application foundation configured. Later component and release gates are tracked below.
 
 ## Scope and standards
 Follow docs/engineering/ENGINEERING-STACK.md (testing decisions TEST-001 through TEST-011)
@@ -10,12 +10,12 @@ risk-based E2E/k6 and CI/CD quality gates.
 
 ## Project-specific decisions
 - Owners and risk profile: TBD
-- Language/framework and test runners: TBD
-- Test layout and suite selectors: TBD
-- Test data and mocking policy (synthetic, no production): TBD
-- Coverage line/branch thresholds and exception process: TBD
-- Lint/type/format rules: TBD
-- BDD/acceptance and integration scope: TBD
+- Language/framework and test runners: Next.js/TypeScript with Vitest; FastAPI/Python with pytest and pytest-bdd
+- Test layout and suite selectors: owning-component tests; backend separates `tests/unit` and `tests/acceptance`
+- Test data and mocking policy: synthetic fixtures only; Docker acceptance exercises the real database connection
+- Coverage thresholds: 80% frontend lines, branches, functions and statements; 80% backend coverage with branch measurement enabled
+- Lint/type/format: frontend ESLint, Prettier and strict TypeScript; backend Ruff and annotated health routes
+- BDD/acceptance and integration scope: AE-6-01 to AE-6-03 exercise the frontend HTTP listener, API health and isolated PostgreSQL through Testcontainers
 - k6 target, workloads, thresholds and authorised environment: TBD
 - Required GitHub checks and GHAS entitlement: TBD
 
@@ -24,15 +24,15 @@ Initial level: L0 setup PR; remote checks and ruleset enforcement pending verifi
 | Level / component | Trigger and applicability | Required check names | Run/SHA evidence | Ruleset enforced? | Owner / next trigger |
 |---|---|---|---|---|---|
 | L0 repository | Foundation security and validation | Repository validation; Dependency review (PR only); CodeQL when observed | Local validation; hosted run pending | Unverified | Human / first app component |
-| L1 frontend/backend | First executable code per component | TBD | Not applicable yet | Pending | TBD |
-| L2 integrations | First affected dependency/interface/critical journey/AI feature | TBD | Not applicable yet | Pending | TBD |
+| L1 frontend/backend | First executable code per component | Application foundation checks | Local lint, format, frontend types/build and unit coverage passed | Pending hosted verification | Engineering Lead / AE-6 |
+| L2 integrations | First affected dependency/interface/critical journey/AI feature | Application foundation checks, including PostgreSQL acceptance | See AE-6 evidence | Pending hosted verification | Engineering Lead / Customer API contract |
 | L3 release | Before deployable release | TBD | Not applicable yet | Pending | TBD |
 
 Add applicable checks before first affected feature merges. No placeholder green tests. Record actual status and rationale for not-yet-applicable gates; no silent weakening.
 - Artifact retention and sensitive-data handling: TBD
-- Local and CI commands: see COMMANDS.md; configure actual repository scripts.
+- Foundation commands: see the frontend and backend READMEs and `.github/workflows/foundation.yml`.
 
-No check is approved/configured by this template alone.
+Confirm configured checks and enforcement on the exact PR revision before merge.
 
 AI applications: follow ENGINEERING-STACK.md section 2.10.1 for automated offline and approved live gold-dataset evaluations by environment. Record metrics, critical safety thresholds, versions, evidence, baseline and limitations.
 
