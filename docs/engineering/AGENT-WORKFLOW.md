@@ -11,10 +11,11 @@ flowchart TD
     B --> B1{Human approves validated plan?}
     B1 -->|No| B
     B1 -->|Yes| B2[Approved Jira sync and key reconciliation]
-    B2 --> C[Product Agent: next stories, Gherkin, data model and Jira DoR]
-    C --> D{Human approves material rules and readiness?}
-    D -->|No| B
-    D -->|Yes| E[Engineering Lead: sufficient context and plan]
+    B2 --> C[Product Agent: sequence backlog, propose Sprint 1, refine BDD and DoR]
+    C --> D{Human approves sprint readiness and exact Jira updates?}
+    D -->|Questions or revisions| C
+    D -->|Yes| R[Approved Jira updates, read-back and Ready issue handoff]
+    R --> E[Engineering Lead: sufficient context and plan]
     E --> F[Developer: Jira branch / isolated worktree / start log]
     F --> G[BDD acceptance and unit tests: RED]
     G --> H[Implement: GREEN then REFACTOR]
@@ -30,6 +31,8 @@ flowchart TD
     P --> K[Jira completion comment and authorised status update]
     K --> Q[Controlled release and monitoring]
 ```
+
+After skeleton sync/approval, drafting the next sprint is automatic in the active session, not a new approval gate or a background scheduler. Ask for normal approval with a concrete proposal and options; continue unaffected preparation. Only approved Jira writes and verified Ready stories proceed to engineering.
 
 A review context must inspect the actual diff, tests and tool findings. Same-model review is not independent human segregation of duties. CI must run on the revision being merged. A public learning repository has no employer/customer data.
 
