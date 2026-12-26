@@ -35,6 +35,11 @@ markers = [
   "AE-12-01: return actionable questions and advance after an answer",
   "AE-12-02: apply approved referral precedence",
   "AE-12-03: distinguish invalid, unsupported and failed evaluation",
+  "AE-13: synthetic life pricing and reproducibility",
+  "AE-13-01: match independently reviewed expected cents",
+  "AE-13-02: reproduce a result with pinned context",
+  "AE-13-03: omit premiums for non-priced outcomes",
+  "AE-13-04: respect the price and validity boundaries",
 ]
 
 [tool.ruff]
