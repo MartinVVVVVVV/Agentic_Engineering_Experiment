@@ -57,3 +57,5 @@ jobs:
             --retry-delay 1 --max-time 2 http://127.0.0.1:3100/
           cd backend
           uv run --no-sync pytest tests/acceptance -q
+      - name: Synthetic adviser OIDC integration
+        run: bash backend/tests/integration/run_adviser_oidc.sh

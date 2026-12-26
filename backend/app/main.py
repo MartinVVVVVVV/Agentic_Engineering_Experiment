@@ -2,11 +2,18 @@
 
 import os
 from http import HTTPStatus
+from logging import getLogger
 
 import psycopg
 from fastapi import FastAPI, Response
 
+from app.adviser_access import AdviserSessions, HideOidcCallbackQuery
+from app.adviser_access import router as adviser_access_router
+
 app = FastAPI(title="AdvisorOne")
+app.state.adviser_sessions = AdviserSessions()
+app.include_router(adviser_access_router)
+getLogger("uvicorn.access").addFilter(HideOidcCallbackQuery())
 
 
 @app.get("/health/live")
