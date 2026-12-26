@@ -2,6 +2,7 @@
 set -euo pipefail
 
 backend=$(cd "$(dirname "$0")/../.." && pwd -P)
+project=$(dirname "$backend")
 fixture=$(mktemp -d)
 provider=""
 cleanup() {
@@ -60,7 +61,7 @@ provider=$(docker run --detach \
 
 docker run --rm --network "container:$provider" \
   --env AE24_TEST_OIDC_ISSUER --env AE24_TEST_OIDC_CLIENT_SECRET --env AE24_TEST_OIDC_PASSWORD \
-  -v "$backend:/src:ro" -w /src \
+  -v "$project:/project:ro" -w /project/backend \
   python:3.13.18-slim-bookworm@sha256:e7eb637a371cde6969075753238611dfda78dc9eeea4b5790708ebf4f1addee7 \
   sh -ec '
 python -m pip install --disable-pip-version-check --only-binary=:all: uv==0.14.0

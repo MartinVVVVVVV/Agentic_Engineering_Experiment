@@ -31,6 +31,10 @@ markers = [
   "AE-24: adviser access prerequisite",
   "AE-24-01: reject a request without an authenticated session",
   "AE-24-02: fail closed when the identity provider is not configured",
+  "AE-12: synthetic life eligibility and questions",
+  "AE-12-01: return actionable questions and advance after an answer",
+  "AE-12-02: apply approved referral precedence",
+  "AE-12-03: distinguish invalid, unsupported and failed evaluation",
 ]
 
 [tool.ruff]
