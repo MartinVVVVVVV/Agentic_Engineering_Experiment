@@ -3,14 +3,15 @@ name = "advisorone-backend"
 version = "0.1.0"
 requires-python = ">=3.13,<3.14"
 dependencies = [
+  "Authlib==1.10.0",
   "fastapi==0.168.5",
+  "httpx==0.29.0",
   "psycopg[binary]==3.3.11",
   "uvicorn==0.58.0",
 ]
 
 [dependency-groups]
 dev = [
-  "httpx==0.29.0",
   "pytest==9.2.0",
   "pytest-bdd==9.0.1",
   "pytest-cov==7.1.0",
@@ -27,6 +28,9 @@ markers = [
   "AE-6-01: application startup and database integration",
   "AE-6-02: safe database failure",
   "AE-6-03: independent test databases",
+  "AE-24: adviser access prerequisite",
+  "AE-24-01: reject a request without an authenticated session",
+  "AE-24-02: fail closed when the identity provider is not configured",
 ]
 
 [tool.ruff]

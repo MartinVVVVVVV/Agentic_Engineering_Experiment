@@ -26,6 +26,7 @@ Initial level: L0 setup PR; remote checks and ruleset enforcement pending verifi
 | L0 repository | Foundation security and validation | Repository validation; Dependency review (PR only); CodeQL when observed | Local validation; hosted run pending | Unverified | Human / first app component |
 | L1 frontend/backend | First executable code per component | Application foundation checks | Local lint, format, frontend types/build and unit coverage passed | Pending hosted verification | Engineering Lead / AE-6 |
 | L2 integrations | First affected dependency/interface/critical journey/AI feature | Application foundation checks, including PostgreSQL acceptance | See AE-6 evidence | Pending hosted verification | Engineering Lead / Customer API contract |
+| L2 adviser identity | First authenticated adviser API | Application foundation checks, including disposable Keycloak OIDC | AE-24 sign-in, ownership and logout tests | Pending hosted verification | Engineering Lead / life evaluation API |
 | L3 release | Before deployable release | TBD | Not applicable yet | Pending | TBD |
 
 Add applicable checks before first affected feature merges. No placeholder green tests. Record actual status and rationale for not-yet-applicable gates; no silent weakening.
