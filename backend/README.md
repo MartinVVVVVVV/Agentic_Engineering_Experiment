@@ -26,3 +26,11 @@ Use `bash tests/integration/run_adviser_oidc.sh` to verify the login, session an
 For a manually configured synthetic environment, supply the exact OIDC discovery issuer in `ADVISOR_OIDC_ISSUER`, a same-origin HTTPS application URL in `ADVISOR_PUBLIC_ORIGIN`, and the confidential client's ID and secret in `ADVISOR_OIDC_CLIENT_ID` and `ADVISOR_OIDC_CLIENT_SECRET`. Register the exact `${ADVISOR_PUBLIC_ORIGIN}/api/v1/auth/callback` redirect and enable authorization code and PKCE S256. Supply `ADVISOR_OIDC_ADVISERS` as a JSON object mapping provider subject IDs to objects with `adviser_id` and `active` fields. Use synthetic mappings and inject the client secret at runtime. Use one API process for this local boundary. Its opaque sessions and sign-in state expire and are discarded on process restart.
 
 Start sign-in at `GET /api/v1/auth/login`. `GET /api/v1/auth/session` returns the active adviser's ID. `POST /api/v1/auth/logout` requires the same application origin. Future protected routes use `require_adviser` and apply owner scope in the resource query before reading or writing any workspace or quote data.
+
+## Local synthetic life evaluation
+
+Configure an authorised synthetic adviser as above. Extract the approved `synthetic-2026-v1` directory from `docs/product/life-quote-engine/AdvisorOne-Life-Quote-Engine-v0.1.zip` into a local ignored location. Supply its absolute path in `ADVISOR_LIFE_RELEASE_DIR`, the approved manifest SHA-256 in `ADVISOR_LIFE_RELEASE_MANIFEST_SHA256`, and the immutable application build identifier in `ADVISOR_LIFE_ENGINE_BUILD`. The `synthetic-2026-v1` manifest digest is `0858721b4082633bc885de0399fc5542d91a122e5e3ab943bdd272e2646ab874`.
+
+From an authenticated same-origin client, send `POST /api/v1/life-quotes/evaluate` with JSON containing `schema_version` (`1.0`), `product_id` (`SYN_TERM_LIFE`), and the accumulated `facts`. The API accepts up to 8 KiB. It uses the server's UTC valuation date and verifies the configured release before evaluation. It stores no quote or workspace state. Only a `QUOTED` outcome includes the premium. Diagnostic failures carry a server-generated `X-Correlation-ID`.
+
+Run `python3 tests/fixtures/verify_synthetic_life_pricing.py` to recalculate the seven reviewed synthetic fixtures. Run `bash tests/integration/run_adviser_oidc.sh` for the full local backend verification.

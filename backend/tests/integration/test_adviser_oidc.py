@@ -3,8 +3,10 @@
 import asyncio
 import json
 import os
+from datetime import date
 from html.parser import HTMLParser
 from http import HTTPStatus
+from pathlib import Path
 from urllib.parse import urljoin, urlsplit
 
 import httpx
@@ -12,6 +14,7 @@ import pytest
 from fastapi import HTTPException
 from starlette.requests import Request
 
+from app import life_api
 from app.adviser_access import SESSION_COOKIE, require_adviser
 from app.main import app
 
@@ -33,7 +36,9 @@ def request_with_session(cookie: str) -> Request:
     )
 
 
-def test_adviser_sign_in_scope_and_logout(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_adviser_sign_in_scope_and_logout(
+    monkeypatch: pytest.MonkeyPatch, release_directory: Path
+) -> None:
     issuer = os.environ.get("AE24_TEST_OIDC_ISSUER")
     if not issuer:
         pytest.skip("Disposable synthetic identity provider is not configured")
@@ -51,6 +56,23 @@ def test_adviser_sign_in_scope_and_logout(monkeypatch: pytest.MonkeyPatch) -> No
     monkeypatch.setenv("ADVISOR_OIDC_CLIENT_ID", "advisorone")
     monkeypatch.setenv("ADVISOR_OIDC_CLIENT_SECRET", secret)
     monkeypatch.setenv("ADVISOR_OIDC_ADVISERS", json.dumps(advisers))
+    fixtures = json.loads(
+        (
+            Path(__file__).resolve().parents[1] / "fixtures/synthetic_life_pricing.json"
+        ).read_text()
+    )
+    monkeypatch.setenv("ADVISOR_LIFE_RELEASE_DIR", str(release_directory))
+    monkeypatch.setenv(
+        "ADVISOR_LIFE_RELEASE_MANIFEST_SHA256", fixtures["manifest_sha256"]
+    )
+    monkeypatch.setenv("ADVISOR_LIFE_ENGINE_BUILD", "a" * 40)
+    monkeypatch.setattr(life_api, "utc_valuation_date", lambda: date(2026, 12, 24))
+    path = "/api/v1/life-quotes/evaluate"
+    quote_request = {
+        "schema_version": "1.0",
+        "product_id": "SYN_TERM_LIFE",
+        "facts": fixtures["defaults"],
+    }
 
     async def sign_in(client: httpx.AsyncClient, username: str) -> str:
         redirect = await client.get("/api/v1/auth/login")
@@ -115,6 +137,12 @@ def test_adviser_sign_in_scope_and_logout(monkeypatch: pytest.MonkeyPatch) -> No
                 )
             assert denied.value.status_code == HTTPStatus.NOT_FOUND
 
+            quote = await first.post(
+                path, headers={"origin": ORIGIN}, json=quote_request
+            )
+            assert quote.status_code == HTTPStatus.OK
+            assert quote.json()["quote"]["monthly_premium"] == "390.29"
+
             blocked = await first.post(
                 "/api/v1/auth/logout", headers={"origin": "https://other.test"}
             )
@@ -128,6 +156,12 @@ def test_adviser_sign_in_scope_and_logout(monkeypatch: pytest.MonkeyPatch) -> No
                 "/api/v1/auth/session", headers={"cookie": first_cookie}
             )
             assert replay.status_code == HTTPStatus.UNAUTHORIZED
+            expired_quote = await first.post(
+                path,
+                headers={"origin": ORIGIN, "cookie": first_cookie},
+                json=quote_request,
+            )
+            assert expired_quote.status_code == HTTPStatus.UNAUTHORIZED
 
             advisers["00000000-0000-4000-8000-000000000002"]["active"] = False
             monkeypatch.setenv("ADVISOR_OIDC_ADVISERS", json.dumps(advisers))
