@@ -9,3 +9,5 @@
 | REQ-002/019 / RFC-001 v0.3 | [AE-8](https://billieblee.atlassian.net/browse/AE-8) | AE-8-01–04; workspace save/resume, ownership, stale updates and keyboard-operated controls | `backend/tests/features/workspace.feature`, `backend/tests/acceptance/test_workspace_postgres.py`, `backend/tests/unit/test_workspaces.py`, `frontend/tests/unit/workspaces.test.tsx` | Pending | Application foundation checks | Browser keyboard verification remains a separate acceptance activity. |
 
 Record changes, evidence and approved exceptions; Jira owns live status and story content. Keep public Git references sanitised.
+
+AE-14 traces REQ-013/014/016 and THR-003/007 to `backend/tests/features/life_release_control.feature`, `backend/tests/acceptance/test_life_release_postgres.py`, `backend/tests/unit/test_life_release_control.py` and the operator access cases in `backend/tests/unit/test_life_api.py`. The integrated checks cover authorised package selection, idempotent activation, rollback eligibility, and append-only transaction evidence.

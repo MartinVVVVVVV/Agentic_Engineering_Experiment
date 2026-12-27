@@ -19,8 +19,11 @@ from app.adviser_access import NO_STORE, require_adviser, require_same_origin
 from app.life_eligibility import Evaluation, Question, Status
 from app.life_pricing import PRECISION, ROUNDING_POLICY, PricedEvaluation, evaluate_life
 from app.life_release import Release, ReleaseError, load_release, strict_json
+from app.life_release_control import APPROVALS_ENV, selected_release
+from app.life_release_operations import router as release_operations
 
 router = APIRouter(prefix="/api/v1/life-quotes", tags=["synthetic life"])
+router.include_router(release_operations)
 logger = getLogger(__name__)
 MAX_BODY_BYTES = 8192
 
@@ -104,7 +107,9 @@ def utc_valuation_date() -> date:
     return datetime.now(UTC).date()
 
 
-def configured_release() -> Release | None:
+def configured_release(valuation_date: date) -> Release | None:
+    if os.getenv(APPROVALS_ENV) is not None:
+        return selected_release(valuation_date)
     path = os.getenv("ADVISOR_LIFE_RELEASE_DIR", "")
     digest = os.getenv("ADVISOR_LIFE_RELEASE_MANIFEST_SHA256", "")
     if (
@@ -168,8 +173,8 @@ def _public_quote(quote: PricedEvaluation) -> dict:
 
 
 def _evaluate(payload: object, correlation_id: str) -> JSONResponse:
-    release = configured_release()
     valuation_date = utc_valuation_date()
+    release = configured_release(valuation_date)
     build = os.getenv("ADVISOR_LIFE_ENGINE_BUILD", "")
     if not re.fullmatch(r"(?:[0-9a-f]{40}|(?:sha256:)?[0-9a-f]{64})", build):
         build = ""

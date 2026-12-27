@@ -40,3 +40,11 @@ Configure an authorised synthetic adviser as above. Extract the approved `synthe
 From an authenticated same-origin client, send `POST /api/v1/life-quotes/evaluate` with JSON containing `schema_version` (`1.0`), `product_id` (`SYN_TERM_LIFE`), and the accumulated `facts`. The API accepts up to 8 KiB. It uses the server's UTC valuation date and verifies the configured release before evaluation. It stores no quote or workspace state. Only a `QUOTED` outcome includes the premium. Diagnostic failures carry a server-generated `X-Correlation-ID`.
 
 Run `python3 tests/fixtures/verify_synthetic_life_pricing.py` to recalculate the seven reviewed synthetic fixtures. Run `bash tests/integration/run_adviser_oidc.sh` for the full local backend verification.
+
+### Managed synthetic pricing releases
+
+Apply `migrations/002_create_life_release_registry.sql` once to the local synthetic PostgreSQL database using its separate migration connection. With `ADVISOR_APPROVED_LIFE_RELEASES` present, evaluation uses the registry’s single selected release and fails closed if there is no usable selection. With that setting absent, the existing fixed release pin remains available for the original local demo.
+
+An authorised administrator provisions `ADVISOR_APPROVED_LIFE_RELEASES` as a JSON object keyed by release ID. Each entry requires the immutable local `path`, `manifest_sha256`, the human `approval_ref` and the passing `regression_ref`. Include only reviewed synthetic packages. Preserve older packages and records while historical quote provenance depends on them. `ADVISOR_LIFE_RELEASE_OPERATORS` is a JSON list of separately authorised adviser IDs.
+
+An active registered operator using the same application origin can call `POST /api/v1/life-quotes/releases/{release_id}/activate` or `/rollback`. Rollback is limited to an approved effective manifest previously selected. Changes update the single active pointer and append an audit event in the same transaction. Repeating the current selection has no additional effect.
