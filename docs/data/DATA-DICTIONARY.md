@@ -26,3 +26,20 @@ Scaffold only; populate just in time during implementation stories that introduc
 | life_release_event.previous_event_id | Previously selected event | Nullable foreign key | Synthetic audit reference | Release registry | Preserve the previous event |
 | life_release_event.occurred_at | Database event timestamp | Required | Synthetic audit metadata | Release registry | Record the time of the change |
 | life_release_selection.active_event_id | Active release event | Nullable foreign key in the singleton row | Synthetic state reference | Release registry | Update atomically with the audit event |
+
+## Confirmed customer and prospect facts
+
+| Entity.field | Meaning / type | Required / constraint | Classification | Source / owner | Retention or special handling (if applicable) |
+|---|---|---|---|---|---|
+| confirmed_fact_snapshot.id | Opaque snapshot UUID | Primary key | Synthetic reference | Workspace store | Immutable |
+| confirmed_fact_snapshot.workspace_id | Owning workspace reference | Required foreign key | Protected synthetic reference | Workspace store | Scope through the owning adviser |
+| confirmed_fact_snapshot.workspace_version | Workspace version after confirmation | Required, unique per workspace | Synthetic metadata | Workspace store | Set in the same transaction as confirmation |
+| confirmed_fact_snapshot.mode | Explicit customer or prospect choice | Required | Protected synthetic metadata | Adviser | Never inferred from lookup failure |
+| confirmed_fact_snapshot.confirmed_age | Confirmed age in whole years | Optional, 0–120 | Protected synthetic fact | Adviser | Separate from the draft age at hypothetical inception |
+| confirmed_fact_snapshot.source and source_version | Source observation provenance | Required only for customer mode | Protected synthetic metadata | Customer adapter | Rechecked before confirmation |
+| confirmed_fact_snapshot.observed_at | Time the source observed the fact | Required only for customer mode | Protected synthetic metadata | Customer adapter | UTC |
+| confirmed_fact_snapshot.freshness | Source freshness at confirmation | Missing, fresh or stale in customer mode | Protected synthetic metadata | Customer adapter | Rechecked before confirmation |
+| confirmed_fact_snapshot.confirmed_at | Server confirmation time | Required | Synthetic metadata | Workspace store | Immutable |
+| customer_processing_exception.correlation_id | Opaque operation reference | Primary key | Synthetic diagnostic reference | Customer adapter | Safe to surface for support |
+| customer_processing_exception.workspace_id | Owning workspace reference | Required foreign key | Protected synthetic reference | Workspace store | Used only after workspace ownership is established |
+| customer_processing_exception.operation, occurred_at, attempt, safe_code | Safe operation detail and timestamp | Required | Synthetic diagnostic metadata | Customer confirmation flow | Excludes the external customer reference and fact values |

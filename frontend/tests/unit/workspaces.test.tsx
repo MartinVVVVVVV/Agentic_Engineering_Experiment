@@ -12,6 +12,8 @@ vi.mock("../../src/app/workspaces/actions", () => ({
   saveWorkspace: vi.fn(),
 }));
 
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
+
 const request = vi.mocked(workspaceRequest);
 const workspace = {
   id: "1fc799ee-840f-4ffe-9e01-b4f0805b36f6",
@@ -47,6 +49,9 @@ test("provides native reopen and save controls with an announced draft status", 
   expect(html).toContain('role="status"');
   expect(html).toContain("Draft saved");
   expect(html).toContain("Save draft");
+  expect(html).toContain("Existing customer");
+  expect(html).toContain("Prospect");
+  expect(html).toContain('type="radio"');
   expect(html).toContain('href="/workspaces?offset=20"');
 });
 
