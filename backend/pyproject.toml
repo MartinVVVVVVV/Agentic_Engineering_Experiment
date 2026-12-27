@@ -24,6 +24,11 @@ testpaths = ["tests"]
 pythonpath = ["."]
 addopts = "--strict-markers"
 markers = [
+  "AE-8: adviser-owned workspace save and resume",
+  "AE-8-01: save and reopen after signing in again",
+  "AE-8-02: deny out-of-scope workspace access",
+  "AE-8-03: reject stale workspace updates",
+  "AE-8-04: keyboard-operable workspace save and reopen",
   "AE-6: application and persistence foundation",
   "AE-6-01: application startup and database integration",
   "AE-6-02: safe database failure",
