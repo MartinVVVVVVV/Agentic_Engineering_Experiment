@@ -1,0 +1,148 @@
+import asyncio
+import json
+from time import time
+from uuid import UUID
+
+import httpx
+import pytest
+from starlette.datastructures import State
+
+from app import workspace_repository as repo
+from app.adviser_access import SESSION_COOKIE, AdviserSessions, Session
+from app.main import app
+
+ORIGIN = "https://advisorone.test"
+ISSUER = "https://identity.advisorone.test"
+PATH = "/api/v1/workspaces"
+
+
+@pytest.fixture
+def adviser_sessions(monkeypatch: pytest.MonkeyPatch) -> tuple[str, str]:
+    monkeypatch.setenv("ADVISOR_PUBLIC_ORIGIN", ORIGIN)
+    monkeypatch.setenv("ADVISOR_OIDC_ISSUER", ISSUER)
+    monkeypatch.setenv("ADVISOR_OIDC_CLIENT_ID", "advisorone")
+    monkeypatch.setenv("ADVISOR_OIDC_CLIENT_SECRET", "synthetic-fixture")
+    monkeypatch.setenv(
+        "ADVISOR_OIDC_ADVISERS",
+        json.dumps(
+            {
+                "first": {"adviser_id": "first", "active": True},
+                "second": {"adviser_id": "second", "active": True},
+            }
+        ),
+    )
+    stores = AdviserSessions()
+    monkeypatch.setattr(app, "state", State({"adviser_sessions": stores}))
+    return (
+        stores.sessions.add(Session(ISSUER, "advisorone", "first"), time() + 60),
+        stores.sessions.add(Session(ISSUER, "advisorone", "second"), time() + 60),
+    )
+
+
+def exchange(
+    method, path=PATH, *, session=None, origin=ORIGIN, **kwargs
+) -> httpx.Response:
+    async def run() -> httpx.Response:
+        headers = {"origin": origin}
+        if session:
+            headers["cookie"] = f"{SESSION_COOKIE}={session}"
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app),
+            base_url=ORIGIN,
+        ) as client:
+            return await client.request(method, path, headers=headers, **kwargs)
+
+    return asyncio.run(run())
+
+
+def test_workspace_requires_adviser_and_same_origin(adviser_sessions) -> None:
+    assert exchange("GET").status_code == 401
+    response = exchange(
+        "POST", session=adviser_sessions[0], origin="https://other.test"
+    )
+    assert response.status_code == 403
+
+
+def test_missing_postgres_returns_safe_failure(adviser_sessions, monkeypatch) -> None:
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    response = exchange("POST", session=adviser_sessions[0])
+    assert response.status_code == 503
+    assert response.json() == {"detail": "Workspace storage unavailable"}
+
+
+@pytest.mark.parametrize("value", [True, 35.0, "35", -1, 121])
+def test_reject_invalid_age_without_echoing_it(adviser_sessions, value) -> None:
+    response = exchange(
+        "PUT",
+        PATH + "/1fc799ee-840f-4ffe-9e01-b4f0805b36f6",
+        session=adviser_sessions[0],
+        json={"version": 1, "draft_age": value},
+    )
+    assert response.status_code == 422
+    assert response.json() == {"detail": "Invalid workspace draft"}
+
+
+def test_reject_unapproved_facts_and_oversized_payload(adviser_sessions) -> None:
+    path = PATH + "/1fc799ee-840f-4ffe-9e01-b4f0805b36f6"
+    unexpected = {"version": 1, "draft_age": 35, "customer_reference": "not-permitted"}
+    invalid = exchange("PUT", path, session=adviser_sessions[0], json=unexpected)
+    oversized = exchange("PUT", path, session=adviser_sessions[0], content=b" " * 1025)
+    assert invalid.status_code == 422
+    assert oversized.status_code == 413
+
+
+def test_routes_use_the_authenticated_owner(adviser_sessions, monkeypatch) -> None:
+    workspace_id = UUID("1fc799ee-840f-4ffe-9e01-b4f0805b36f6")
+    initial = repo.Workspace(workspace_id, "draft", None, 1)
+    updated = repo.Workspace(workspace_id, "draft", 39, 2)
+    seen = []
+
+    def create(owner):
+        seen.append(("create", owner))
+        return initial
+
+    def lookup(owner, requested):
+        seen.append(("read", owner, requested))
+        if owner != "first":
+            raise repo.WorkspaceNotFound()
+        return initial
+
+    def list_for_owner(owner, offset, limit):
+        seen.append(("list", owner, offset, limit))
+        return [initial, updated]
+
+    def save(owner, requested, version, age):
+        seen.append(("save", owner, requested, version, age))
+        if version != 1:
+            raise repo.WorkspaceStale()
+        return updated
+
+    for name, fake in (
+        ("create", create),
+        ("get_owned", lookup),
+        ("list_owned", list_for_owner),
+        ("save_owned", save),
+    ):
+        monkeypatch.setattr(repo, name, fake)
+    owner, foreign = adviser_sessions
+    created = exchange("POST", session=owner)
+    assert created.status_code == 201
+    path = created.headers["location"]
+    assert created.headers["cache-control"] == "no-store"
+    assert exchange("GET", path, session=owner).json()["status"] == "draft"
+    denied = exchange("GET", path, session=foreign)
+    assert denied.json() == {"detail": "Workspace not found"}
+    listing = exchange("GET", PATH + "?offset=0&limit=1", session=owner)
+    assert listing.json()["next_offset"] == 1
+    saved = exchange("PUT", path, session=owner, json={"version": 1, "draft_age": 39})
+    assert saved.json()["draft_age"] == 39
+    stale = exchange("PUT", path, session=owner, json={"version": 2, "draft_age": 44})
+    assert stale.status_code == 409
+    assert seen == [
+        ("create", "first"),
+        ("read", "first", workspace_id),
+        ("read", "second", workspace_id),
+        ("list", "first", 0, 2),
+        ("save", "first", workspace_id, 1, 39),
+        ("save", "first", workspace_id, 2, 44),
+    ]

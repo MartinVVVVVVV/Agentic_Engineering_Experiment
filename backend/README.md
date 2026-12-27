@@ -9,6 +9,12 @@ uv run --no-sync uvicorn app.main:app --host 127.0.0.1 --port 8000
 
 `GET /health/live` checks that FastAPI is running. `GET /health/ready` checks PostgreSQL using the runtime `DATABASE_URL` and returns HTTP 503 when the database is unconfigured or unavailable. Inject the URL through your local runtime environment. The probe creates no tables.
 
+### Workspace drafts
+
+Before starting a local workspace environment, apply `migrations/001_create_quote_workspace.sql` once to its synthetic PostgreSQL database using the migration connection configured through runtime `PG*` settings and `psql -v ON_ERROR_STOP=1 -f migrations/001_create_quote_workspace.sql`. Startup does not apply migrations. The API uses its existing `DATABASE_URL` for normal runtime access. Reset the disposable environment to remove local synthetic drafts at the end of the experiment.
+
+The authenticated workspace API starts, lists, opens and saves adviser-owned drafts under `/api/v1/workspaces`. A save accepts `version` and the optional `draft_age` value (`null` clears it). The server increments the version atomically and returns 409 for a stale save. Unknown or foreign workspace IDs yield the same 404. Customer lookup and evaluated quote history are added by their owning issues.
+
 Run the unit, coverage and source checks:
 
 ```sh
