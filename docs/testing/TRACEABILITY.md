@@ -8,3 +8,5 @@
 | REQ-007/014 / RFC-001 v0.3 | [AE-13](https://billieblee.atlassian.net/browse/AE-13) | AE-13-01–04; exact premium, replay provenance, non-priced results, and floor and expiry boundaries | `backend/tests/features/life_pricing.feature`, `backend/tests/unit/test_life_pricing.py`, `backend/tests/fixtures/synthetic_life_pricing.json` | [PR #15](https://github.com/MartinVVVVVVV/Agentic_Engineering_Experiment/pull/15) | Application foundation checks | [AE-11 expected-value review confirmation](https://billieblee.atlassian.net/browse/AE-11?focusedCommentId=10014) |
 
 Record changes, evidence and approved exceptions; Jira owns live status and story content. Keep public Git references sanitised.
+
+AE-14 traces REQ-013/014/016 and THR-003/007 to `backend/tests/features/life_release_control.feature`, `backend/tests/acceptance/test_life_release_postgres.py`, `backend/tests/unit/test_life_release_control.py` and the operator access cases in `backend/tests/unit/test_life_api.py`. The integrated checks cover authorised package selection, idempotent activation, rollback eligibility, and append-only transaction evidence.

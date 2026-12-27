@@ -41,6 +41,10 @@ markers = [
   "AE-13-02: reproduce a result with pinned context",
   "AE-13-03: omit premiums for non-priced outcomes",
   "AE-13-04: respect the price and validity boundaries",
+  "AE-14: controlled activation and rollback of synthetic life pricing releases",
+  "AE-14-01: activate an effective approved release",
+  "AE-14-02: refuse an unusable release without changing state",
+  "AE-14-03: roll back without rewriting the audit history",
 ]
 
 [tool.ruff]

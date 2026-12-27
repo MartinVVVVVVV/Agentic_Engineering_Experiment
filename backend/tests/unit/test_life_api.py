@@ -62,7 +62,9 @@ def api_sessions(
     }
 
 
-def post(session: str | None, *, origin: str = ORIGIN, **kwargs) -> httpx.Response:
+def post(
+    session: str | None, *, origin: str = ORIGIN, path: str = URL, **kwargs
+) -> httpx.Response:
     async def exchange() -> httpx.Response:
         headers = {"origin": origin, "content-type": "application/json"}
         if session:
@@ -70,7 +72,7 @@ def post(session: str | None, *, origin: str = ORIGIN, **kwargs) -> httpx.Respon
         async with httpx.AsyncClient(
             transport=httpx.ASGITransport(app=app), base_url=ORIGIN
         ) as client:
-            return await client.post(URL, headers=headers, **kwargs)
+            return await client.post(path, headers=headers, **kwargs)
 
     return asyncio.run(exchange())
 
@@ -216,3 +218,24 @@ def test_unexpected_engine_error_is_redacted(api_sessions, monkeypatch, caplog) 
     assert response.status_code == HTTPStatus.INTERNAL_SERVER_ERROR
     assert response.json()["reason_codes"] == ["EVALUATION_FAILED"]
     assert "synthetic protected input sentinel" not in response.text + caplog.text
+
+
+def test_only_a_registered_release_operator_can_activate(
+    api_sessions, monkeypatch
+) -> None:
+    path = "/api/v1/life-quotes/releases/synthetic-2026-v1/activate"
+    denied = post(api_sessions["active"], path=path)
+    assert denied.status_code == HTTPStatus.FORBIDDEN
+    monkeypatch.setenv("ADVISOR_LIFE_RELEASE_OPERATORS", '["first"]')
+    unapproved = post(api_sessions["active"], path=path)
+    assert unapproved.status_code == HTTPStatus.CONFLICT
+
+
+def test_managed_release_does_not_fall_back_to_the_fixed_pin(
+    api_sessions, monkeypatch
+) -> None:
+    monkeypatch.setenv("ADVISOR_APPROVED_LIFE_RELEASES", "{}")
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    unavailable = post(api_sessions["active"], json=BODY)
+    assert unavailable.status_code == HTTPStatus.SERVICE_UNAVAILABLE
+    assert unavailable.json()["reason_codes"] == ["NO_EFFECTIVE_RELEASE"]
