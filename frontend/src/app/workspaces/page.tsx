@@ -7,6 +7,8 @@ import {
   type WorkspacePage,
 } from "./api";
 
+import { FactConfirmation } from "./fact-confirmation";
+
 const notices: Record<string, string> = {
   saved: "Draft saved.",
   stale:
@@ -107,6 +109,7 @@ export default async function Workspaces({
             />
             <button type="submit">Save draft</button>
           </form>
+          <FactConfirmation key={workspace.id} workspace={workspace} />
         </section>
       )}
     </main>

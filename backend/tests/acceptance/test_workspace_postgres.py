@@ -1,8 +1,10 @@
 import asyncio
 import json
 from collections.abc import Iterator
+from datetime import UTC, datetime
 from pathlib import Path
 from time import time
+from uuid import uuid4
 
 import httpx
 import psycopg
@@ -13,6 +15,12 @@ from test_foundation import POSTGRES_IMAGE, pin_cleanup_image  # noqa: F401
 from testcontainers.community.postgres import PostgresContainer
 
 from app.adviser_access import SESSION_COOKIE, AdviserSessions, Session
+from app.customer_api import (
+    CustomerAdapter,
+    CustomerFacts,
+    CustomerResult,
+    CustomerStatus,
+)
 from app.main import app
 
 scenarios("../features/workspace.feature")
@@ -24,14 +32,15 @@ PATH = "/api/v1/workspaces"
 
 @pytest.fixture
 def database_url() -> Iterator[str]:
-    migration = (
-        Path(__file__).resolve().parents[2]
-        / "migrations/001_create_quote_workspace.sql"
-    )
+    migrations = Path(__file__).resolve().parents[2] / "migrations"
     with PostgresContainer(POSTGRES_IMAGE, driver=None) as postgres:
         url = postgres.get_connection_url()
         with psycopg.connect(url, autocommit=True) as conn:
-            conn.execute(migration.read_text())
+            for name in (
+                "001_create_quote_workspace.sql",
+                "003_create_confirmed_customer_facts.sql",
+            ):
+                conn.execute((migrations / name).read_text())
         yield url
 
 
@@ -159,3 +168,96 @@ def check_stale(stale_result) -> None:
     assert rejected.status_code == 409
     assert current.json()["draft_age"] == 38
     assert current.json()["version"] == 2
+
+
+def test_confirmations_preserve_older_snapshots_and_owner_scope(
+    sessions, database_url, monkeypatch
+):
+    path, owner = workspace(sessions)
+    foreign = key(sessions, "foreign")
+    endpoint = f"{path}/fact-confirmations"
+    prospect = {"mode": "prospect", "version": 1, "age": None}
+
+    def unexpected_lookup():
+        pytest.fail("A prospect or unauthorised request must not contact Customer")
+
+    monkeypatch.setattr(CustomerAdapter, "from_environment", unexpected_lookup)
+    assert request("POST", endpoint, foreign, json=prospect).status_code == 404
+    first = request("POST", endpoint, owner, json=prospect)
+    assert first.status_code == 201
+    assert request("POST", endpoint, owner, json=prospect).status_code == 409
+    second = request("POST", endpoint, owner, json=prospect | {"version": 2, "age": 37})
+    assert second.status_code == 201
+
+    with psycopg.connect(database_url) as conn:
+        rows = conn.execute(
+            """SELECT id::text, workspace_version, mode, confirmed_age
+               FROM confirmed_fact_snapshot ORDER BY workspace_version"""
+        ).fetchall()
+        assert rows == [
+            (first.json()["snapshot_id"], 2, "prospect", None),
+            (second.json()["snapshot_id"], 3, "prospect", 37),
+        ]
+        with pytest.raises(psycopg.errors.RaiseException, match="immutable"):
+            conn.execute("UPDATE confirmed_fact_snapshot SET confirmed_age = 38")
+        conn.rollback()
+
+
+def test_customer_confirmation_rechecks_observation_and_records_safe_failure(
+    sessions, database_url, monkeypatch
+):
+    path, owner = workspace(sessions)
+    reference = "4a82b4d2-6d9c-45f0-9958-b89a42a82923"
+    timestamp = datetime.now(UTC)
+    source = CustomerFacts(
+        synthetic_only=True,
+        age=36,
+        source="mock",
+        source_version="1",
+        observed_at=timestamp,
+    )
+    correlation = uuid4()
+    outcome = CustomerResult(CustomerStatus.FOUND, correlation, source, "STALE")
+
+    async def lookup(self, candidate, scope):
+        assert (candidate, scope) == (reference, "owner")
+        return outcome
+
+    monkeypatch.setattr(
+        CustomerAdapter, "from_environment", lambda: object.__new__(CustomerAdapter)
+    )
+    monkeypatch.setattr(CustomerAdapter, "lookup", lookup)
+    lookup_path = f"{path}/customer-lookup"
+    endpoint = f"{path}/fact-confirmations"
+    response = request("POST", lookup_path, owner, json={"reference": reference})
+    assert response.status_code == 200
+    observation = response.json()
+    assert observation["freshness"] == "STALE"
+    assert observation["age"] == 36
+    confirmation = {
+        "mode": "customer",
+        "version": 1,
+        "age": 37,
+        "reference": reference,
+        "observation": observation,
+    }
+    updated = source.model_copy(update={"source_version": "2"})
+    outcome = CustomerResult(CustomerStatus.FOUND, correlation, updated, "STALE")
+    assert request("POST", endpoint, owner, json=confirmation).status_code == 409
+    outcome = CustomerResult(CustomerStatus.FOUND, correlation, source, "STALE")
+    assert request("POST", endpoint, owner, json=confirmation).status_code == 201
+    outcome = CustomerResult(CustomerStatus.TECHNICAL_FAILURE, correlation)
+    failure = request("POST", lookup_path, owner, json={"reference": reference})
+    assert failure.status_code == 503
+    assert failure.headers["x-correlation-id"] == str(correlation)
+    assert reference not in failure.text
+
+    with psycopg.connect(database_url) as conn:
+        assert conn.execute(
+            "SELECT confirmed_age, source_version, freshness "
+            "FROM confirmed_fact_snapshot"
+        ).fetchall() == [(37, "1", "STALE")]
+        assert conn.execute(
+            "SELECT correlation_id, operation, attempt, safe_code "
+            "FROM customer_processing_exception"
+        ).fetchall() == [(correlation, "customer_lookup", 1, "CUSTOMER_UNAVAILABLE")]

@@ -146,3 +146,58 @@ def test_routes_use_the_authenticated_owner(adviser_sessions, monkeypatch) -> No
         ("save", "first", workspace_id, 1, 39),
         ("save", "first", workspace_id, 2, 44),
     ]
+
+
+@pytest.mark.parametrize("status", ["DENIED", "NOT_FOUND"])
+def test_customer_lookup_returns_same_safe_message(
+    adviser_sessions, monkeypatch, status
+):
+    from app.customer_api import CustomerAdapter, CustomerResult, CustomerStatus
+
+    workspace_id = UUID("1fc799ee-840f-4ffe-9e01-b4f0805b36f6")
+    reference = "4a82b4d2-6d9c-45f0-9958-b89a42a82923"
+    monkeypatch.setattr(
+        repo, "get_owned", lambda owner, key: repo.Workspace(key, "draft", None, 1)
+    )
+
+    async def lookup(self, lookup_reference, owner):
+        assert (lookup_reference, owner) == (reference, "first")
+        return CustomerResult(CustomerStatus(status), workspace_id)
+
+    monkeypatch.setattr(
+        CustomerAdapter, "from_environment", lambda: object.__new__(CustomerAdapter)
+    )
+    monkeypatch.setattr(CustomerAdapter, "lookup", lookup)
+    result = exchange(
+        "POST",
+        f"{PATH}/{workspace_id}/customer-lookup",
+        session=adviser_sessions[0],
+        json={"reference": reference},
+    )
+    assert result.json() == {
+        "detail": "Customer facts are unavailable for this reference"
+    }
+    assert result.status_code == 404
+
+
+def test_prospect_confirmation_has_no_customer_lookup(adviser_sessions, monkeypatch):
+    from app.customer_api import CustomerAdapter
+
+    workspace_id = UUID("1fc799ee-840f-4ffe-9e01-b4f0805b36f6")
+    monkeypatch.setattr(
+        repo, "get_owned", lambda owner, key: repo.Workspace(key, "draft", None, 1)
+    )
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+
+    def deny_customer_call():
+        pytest.fail("Prospect flow contacted Customer")
+
+    monkeypatch.setattr(CustomerAdapter, "from_environment", deny_customer_call)
+    result = exchange(
+        "POST",
+        f"{PATH}/{workspace_id}/fact-confirmations",
+        session=adviser_sessions[0],
+        json={"mode": "prospect", "version": 1, "age": None},
+    )
+    assert result.status_code == 503
+    assert result.json() == {"detail": "Workspace storage unavailable"}

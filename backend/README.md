@@ -33,6 +33,12 @@ For a manually configured synthetic environment, supply the exact OIDC discovery
 
 Start sign-in at `GET /api/v1/auth/login`. `GET /api/v1/auth/session` returns the active adviser's ID. `POST /api/v1/auth/logout` requires the same application origin. Future protected routes use `require_adviser` and apply owner scope in the resource query before reading or writing any workspace or quote data.
 
+## Confirm customer and prospect facts
+
+Apply `migrations/003_create_confirmed_customer_facts.sql` to the local synthetic database after the workspace migration. Open a workspace, choose Existing customer or Prospect, and explicitly confirm the optional permitted age. The customer path reads the Customer mock and displays its source metadata and freshness. Confirmation rechecks that observation, then saves a new immutable snapshot with the workspace version in one transaction. The prospect path needs no Customer service. The confirmed age is independent of the draft age at hypothetical life inception.
+
+The authenticated workspace endpoints are `POST /{id}/customer-lookup` and `POST /{id}/fact-confirmations` under `/api/v1/workspaces`. Both need the same application origin and an owned workspace. Reference and age inputs travel in the request body.
+
 ## Local synthetic life evaluation
 
 Configure an authorised synthetic adviser as above. Extract the approved `synthetic-2026-v1` directory from `docs/product/life-quote-engine/AdvisorOne-Life-Quote-Engine-v0.1.zip` into a local ignored location. Supply its absolute path in `ADVISOR_LIFE_RELEASE_DIR`, the approved manifest SHA-256 in `ADVISOR_LIFE_RELEASE_MANIFEST_SHA256`, and the immutable application build identifier in `ADVISOR_LIFE_ENGINE_BUILD`. The `synthetic-2026-v1` manifest digest is `0858721b4082633bc885de0399fc5542d91a122e5e3ab943bdd272e2646ab874`.
