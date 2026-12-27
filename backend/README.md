@@ -56,3 +56,9 @@ Start the mock separately, for example `uv run --no-sync uvicorn app.customer_mo
 Supply synthetic `ADVISOR_CUSTOMER_GRANTS` as a JSON object mapping adviser scope IDs to arrays of explicitly allowed UUIDv4 references. The separate `ADVISOR_CUSTOMER_FIXTURES` JSON maps references to an optional observed `age`, `source`, `source_version` and an `observed_at` timestamp in UTC. A granted reference with no record exercises the no-match response. A fixture can instead provide `fault` with `delay`, `malformed` or `unavailable` for testing the adapter. The mock grants no access by default and never updates records.
 
 The internal `CustomerAdapter` distinguishes found, denied, no match, invalid reference and technical failure. It classifies an observation as stale only when it is more than 30 days old. Each HTTP call has one elapsed-second budget, with no redirects, proxy inheritance, or retries. Correlation and failure logs contain only safe server-generated references and reason codes. AE-10 connects this adapter to the authorised adviser workspace.
+
+## Local synthetic Endowment HTTP service
+
+Run `uv run --no-sync uvicorn app.endowment_mock:create_mock_from_environment --factory --host 127.0.0.1 --port 8011 --no-access-log` as a separate process. Inject a dedicated 24–160 character URL-safe workload token through `ADVISOR_ENDOWMENT_SERVICE_TOKEN`. The v1 contract is `POST /v1/endowment/evaluate` with bearer authentication, `schema_version: "1.0"`, `product_id: "SYN_ENDOWMENT"` and a `facts` object. The approved fixture uses confirmed age 35, five years and ZAR 1,000.00 per month. It returns a synthetic, non-guaranteed ZAR 60,000.00 maturity illustration. The consumer has a one-second elapsed deadline.
+
+For failure tests, start a separate instance with `ADVISOR_ENDOWMENT_MOCK_MODE` set to `delay`, `malformed`, or `unavailable`. The mode is controlled by the local operator at startup.

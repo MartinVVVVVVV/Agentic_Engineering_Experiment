@@ -55,6 +55,10 @@ markers = [
   "AE-14-01: activate an effective approved release",
   "AE-14-02: refuse an unusable release without changing state",
   "AE-14-03: roll back without rewriting the audit history",
+  "AE-19: fixed synthetic Endowment fixture HTTP contract",
+  "AE-19-01: return the approved quote fixture",
+  "AE-19-02: distinguish missing and invalid inputs",
+  "AE-19-03: exercise configured dependency faults",
 ]
 
 [tool.ruff]
