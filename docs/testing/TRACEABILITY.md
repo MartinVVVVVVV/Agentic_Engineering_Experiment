@@ -13,3 +13,5 @@ Record changes, evidence and approved exceptions; Jira owns live status and stor
 AE-14 traces REQ-013/014/016 and THR-003/007 to `backend/tests/features/life_release_control.feature`, `backend/tests/acceptance/test_life_release_postgres.py`, `backend/tests/unit/test_life_release_control.py` and the operator access cases in `backend/tests/unit/test_life_api.py`. The integrated checks cover authorised package selection, idempotent activation, rollback eligibility, and append-only transaction evidence.
 
 AE-9 traces REQ-003/015/016 and THR-002/005/006 to `backend/tests/features/customer_http.feature` and `backend/tests/unit/test_customer_http.py`. The tests exercise a separately listening loopback Customer service, workload authentication, adviser grants, redacted diagnostics, missing and stale facts, and the upstream deadline.
+
+AE-19 traces REQ-015/021 to `backend/tests/features/endowment_http.feature` and `backend/tests/unit/test_endowment_http.py`. Loopback checks cover the approved fixed fixture, insufficient and invalid facts, workload access and injected upstream failures.
