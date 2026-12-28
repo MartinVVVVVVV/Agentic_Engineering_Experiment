@@ -11,6 +11,7 @@ from app.adviser_access import AdviserSessions, HideSensitiveQuery
 from app.adviser_access import router as adviser_access_router
 from app.fact_confirmations import router as fact_confirmation_router
 from app.life_api import router as life_router
+from app.product_sessions import router as product_session_router
 from app.workspaces import router as workspace_router
 
 app = FastAPI(title="AdvisorOne")
@@ -18,6 +19,7 @@ app.state.adviser_sessions = AdviserSessions()
 app.include_router(adviser_access_router)
 app.include_router(life_router)
 workspace_router.include_router(fact_confirmation_router)
+workspace_router.include_router(product_session_router)
 app.include_router(workspace_router)
 getLogger("uvicorn.access").addFilter(HideSensitiveQuery())
 

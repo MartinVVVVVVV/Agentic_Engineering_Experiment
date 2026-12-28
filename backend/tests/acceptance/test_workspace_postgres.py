@@ -1,7 +1,7 @@
 import asyncio
 import json
 from collections.abc import Iterator
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
 from time import time
 from uuid import uuid4
@@ -14,6 +14,7 @@ from starlette.datastructures import State
 from test_foundation import POSTGRES_IMAGE, pin_cleanup_image  # noqa: F401
 from testcontainers.community.postgres import PostgresContainer
 
+from app import life_api
 from app.adviser_access import SESSION_COOKIE, AdviserSessions, Session
 from app.customer_api import (
     CustomerAdapter,
@@ -39,6 +40,7 @@ def database_url() -> Iterator[str]:
             for name in (
                 "001_create_quote_workspace.sql",
                 "003_create_confirmed_customer_facts.sql",
+                "004_create_product_session.sql",
             ):
                 conn.execute((migrations / name).read_text())
         yield url
@@ -261,3 +263,80 @@ def test_customer_confirmation_rechecks_observation_and_records_safe_failure(
             "SELECT correlation_id, operation, attempt, safe_code "
             "FROM customer_processing_exception"
         ).fetchall() == [(correlation, "customer_lookup", 1, "CUSTOMER_UNAVAILABLE")]
+
+
+def test_life_product_session_scopes_snapshot_and_preserves_exact_pricing(
+    sessions, release_directory, monkeypatch
+):
+    path, owner = workspace(sessions)
+    collection = f"{path}/product-sessions"
+    product_input = {"product_id": "SYN_TERM_LIFE"}
+    assert request("POST", collection, owner, json=product_input).status_code == 409
+
+    snapshot = request(
+        "POST",
+        f"{path}/fact-confirmations",
+        owner,
+        json={"mode": "prospect", "version": 1, "age": 35},
+    )
+    assert snapshot.status_code == 201
+    created = request("POST", collection, owner, json=product_input)
+    assert created.status_code == 200
+    product = created.json()
+    assert product["snapshot_id"] == snapshot.json()["snapshot_id"]
+    assert request("POST", collection, owner, json=product_input).json() == product
+    session_path = f"{collection}/{product['id']}"
+    assert request("GET", session_path, owner).json() == product
+    foreign = key(sessions, "foreign")
+    assert request("GET", session_path, foreign).status_code == 404
+    assert (
+        request(
+            "POST", f"{session_path}/evaluate", foreign, json={"facts": {}}
+        ).status_code
+        == 404
+    )
+
+    fixture = json.loads(
+        (
+            Path(__file__).resolve().parents[1] / "fixtures/synthetic_life_pricing.json"
+        ).read_text()
+    )
+    monkeypatch.setenv("ADVISOR_LIFE_RELEASE_DIR", str(release_directory))
+    monkeypatch.setenv(
+        "ADVISOR_LIFE_RELEASE_MANIFEST_SHA256", fixture["manifest_sha256"]
+    )
+    monkeypatch.setenv("ADVISOR_LIFE_ENGINE_BUILD", "a" * 40)
+    monkeypatch.setattr(
+        life_api,
+        "utc_valuation_date",
+        lambda: date.fromisoformat(fixture["valuation_date"]),
+    )
+    empty = request("POST", f"{session_path}/evaluate", owner, json={"facts": {}})
+    assert empty.status_code == 200
+    assert empty.json()["status"] == "INFORMATION_REQUIRED"
+    assert "age" in {question["id"] for question in empty.json()["questions"]}
+
+    quote = request(
+        "POST", f"{session_path}/evaluate", owner, json={"facts": fixture["defaults"]}
+    )
+    baseline = request(
+        "POST",
+        "/api/v1/life-quotes/evaluate",
+        owner,
+        json={"schema_version": "1.0", **product_input, "facts": fixture["defaults"]},
+    )
+    assert quote.status_code == baseline.status_code == 200
+    assert quote.json() == baseline.json()
+    assert quote.json()["quote"]["monthly_premium"] == "390.29"
+
+    changed = request(
+        "POST",
+        f"{path}/fact-confirmations",
+        owner,
+        json={"mode": "prospect", "version": 2, "age": 36},
+    )
+    assert changed.status_code == 201
+    next_session = request("POST", collection, owner, json=product_input).json()
+    assert next_session["snapshot_id"] == changed.json()["snapshot_id"]
+    assert next_session["id"] != product["id"]
+    assert request("GET", session_path, owner).json() == product

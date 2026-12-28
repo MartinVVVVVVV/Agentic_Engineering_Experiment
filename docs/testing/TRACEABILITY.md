@@ -10,6 +10,8 @@
 
 AE-10 traces REQ-001/003/019 and INV-01/02/07 to `backend/tests/features/fact_confirmation.feature`, `backend/tests/unit/test_workspaces.py`, `backend/tests/acceptance/test_workspace_postgres.py` and `frontend/tests/unit/fact-confirmation.test.tsx`. The API cases cover generic lookup denial, explicit prospect capture, stale observation and workspace versions, immutable snapshots and scoped failure evidence. Frontend tests cover labels, announced status and visible provenance.
 
+AE-15 traces REQ-002/004/005 and INV-01/02/03/05 to `backend/tests/features/life_product_session.feature`, `backend/tests/unit/test_workspaces.py` and `backend/tests/acceptance/test_workspace_postgres.py`. The cases verify product validation, foreign scope denial, stable sessions on immutable snapshots, typed questions and exact engine price and terms.
+
 Record changes, evidence and approved exceptions; Jira owns live status and story content. Keep public Git references sanitised.
 
 AE-14 traces REQ-013/014/016 and THR-003/007 to `backend/tests/features/life_release_control.feature`, `backend/tests/acceptance/test_life_release_postgres.py`, `backend/tests/unit/test_life_release_control.py` and the operator access cases in `backend/tests/unit/test_life_api.py`. The integrated checks cover authorised package selection, idempotent activation, rollback eligibility, and append-only transaction evidence.

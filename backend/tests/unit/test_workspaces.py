@@ -201,3 +201,41 @@ def test_prospect_confirmation_has_no_customer_lookup(adviser_sessions, monkeypa
     )
     assert result.status_code == 503
     assert result.json() == {"detail": "Workspace storage unavailable"}
+
+
+def test_unsupported_product_returns_safe_outcome(adviser_sessions, monkeypatch):
+    workspace_id = UUID("1fc799ee-840f-4ffe-9e01-b4f0805b36f6")
+    monkeypatch.setattr(
+        repo, "get_owned", lambda owner, key: repo.Workspace(key, "draft", None, 1)
+    )
+    response = exchange(
+        "POST",
+        f"{PATH}/{workspace_id}/product-sessions",
+        session=adviser_sessions[0],
+        json={"product_id": "other"},
+    )
+    assert response.status_code == 422
+    assert response.json()["reason_codes"] == ["UNSUPPORTED_PRODUCT"]
+
+
+def test_product_evaluation_checks_foreign_workspace_before_engine(
+    adviser_sessions, monkeypatch
+):
+    workspace_id = UUID("1fc799ee-840f-4ffe-9e01-b4f0805b36f6")
+    product_session = "7e357d75-870b-4acc-95e5-f364da947c56"
+    checked = []
+
+    def reject(owner, requested):
+        checked.append((owner, requested))
+        raise repo.WorkspaceNotFound()
+
+    monkeypatch.setattr(repo, "get_owned", reject)
+    response = exchange(
+        "POST",
+        f"{PATH}/{workspace_id}/product-sessions/{product_session}/evaluate",
+        session=adviser_sessions[1],
+        json={"facts": {}},
+    )
+    assert response.status_code == 404
+    assert response.json() == {"detail": "Workspace not found"}
+    assert checked == [("second", workspace_id)]
