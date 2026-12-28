@@ -43,3 +43,11 @@ Scaffold only; populate just in time during implementation stories that introduc
 | customer_processing_exception.correlation_id | Opaque operation reference | Primary key | Synthetic diagnostic reference | Customer adapter | Safe to surface for support |
 | customer_processing_exception.workspace_id | Owning workspace reference | Required foreign key | Protected synthetic reference | Workspace store | Used only after workspace ownership is established |
 | customer_processing_exception.operation, occurred_at, attempt, safe_code | Safe operation detail and timestamp | Required | Synthetic diagnostic metadata | Customer confirmation flow | Excludes the external customer reference and fact values |
+
+## Quote product sessions
+
+| Entity.field | Meaning / type | Required / constraint | Classification | Source / owner | Retention or special handling (if applicable) |
+|---|---|---|---|---|---|
+| quote_product_session.id | Opaque product session UUID | Primary key | Synthetic reference | Quote platform | Resolve only in the owning adviser workspace |
+| quote_product_session.workspace_id and snapshot_version | Confirmed snapshot reference inside the workspace | Required composite foreign key | Protected synthetic reference | Workspace store | Preserve the bound snapshot if a newer one is confirmed |
+| quote_product_session.product_id | Platform product identifier | Required, unique with workspace and snapshot | Synthetic product metadata | Quote platform | Validate against the configured engine before evaluation |

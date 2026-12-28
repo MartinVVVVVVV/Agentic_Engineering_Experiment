@@ -258,6 +258,10 @@ async def evaluate(request: Request) -> JSONResponse:
             "INVALID_JSON",
             correlation_id,
         )
+    return await evaluate_payload(payload, correlation_id)
+
+
+async def evaluate_payload(payload: object, correlation_id: str) -> JSONResponse:
     try:
         return await run_in_threadpool(_evaluate, payload, correlation_id)
     except Exception:

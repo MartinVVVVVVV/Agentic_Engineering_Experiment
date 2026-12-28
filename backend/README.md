@@ -47,6 +47,12 @@ From an authenticated same-origin client, send `POST /api/v1/life-quotes/evaluat
 
 Run `python3 tests/fixtures/verify_synthetic_life_pricing.py` to recalculate the seven reviewed synthetic fixtures. Run `bash tests/integration/run_adviser_oidc.sh` for the full local backend verification.
 
+### Start a Life product session
+
+Apply `migrations/004_create_product_session.sql` after migration 003. Under `/api/v1/workspaces/{workspace_id}/product-sessions`, send the same-origin authenticated POST `{"product_id":"SYN_TERM_LIFE"}`. The server binds the session to the workspace's latest confirmed snapshot. Repeating the request for the same product and snapshot resumes the same session. Retrieve an owned session with `GET /{session_id}` or evaluate with `POST /{session_id}/evaluate` and `{"facts":{}}` or the accumulated typed Life answers.
+
+Use the Life engine configuration above. A confirmed age in the workspace records a permitted observation. Enter the hypothetical inception age separately for Life evaluation. The session returns the engine's existing typed result and exact pricing fields. Quote revision persistence and the dynamic question interface are tracked separately.
+
 ### Managed synthetic pricing releases
 
 Apply `migrations/002_create_life_release_registry.sql` once to the local synthetic PostgreSQL database using its separate migration connection. With `ADVISOR_APPROVED_LIFE_RELEASES` present, evaluation uses the registry’s single selected release and fails closed if there is no usable selection. With that setting absent, the existing fixed release pin remains available for the original local demo.
