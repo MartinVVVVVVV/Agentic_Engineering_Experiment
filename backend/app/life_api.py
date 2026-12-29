@@ -2,7 +2,7 @@
 
 import os
 import re
-from dataclasses import asdict
+from dataclasses import asdict, dataclass
 from datetime import UTC, date, datetime
 from http import HTTPStatus
 from logging import getLogger
@@ -172,13 +172,48 @@ def _public_quote(quote: PricedEvaluation) -> dict:
     }
 
 
-def _evaluate(payload: object, correlation_id: str) -> JSONResponse:
+@dataclass(frozen=True)
+class EvaluationContext:
+    valuation_date: date
+    release: Release | None
+    build: str
+
+    def provenance(self) -> dict | None:
+        if (
+            not self.release
+            or not self.build
+            or not self.release.start <= self.valuation_date < self.release.end
+        ):
+            return None
+        return {
+            "engine_build": self.build,
+            "release_id": self.release.release_id,
+            "release_manifest_sha256": self.release.digest,
+            "valuation_date": self.valuation_date.isoformat(),
+            "precision": PRECISION,
+            "rounding": ROUNDING_POLICY,
+        }
+
+
+def evaluation_context() -> EvaluationContext:
     valuation_date = utc_valuation_date()
     release = configured_release(valuation_date)
     build = os.getenv("ADVISOR_LIFE_ENGINE_BUILD", "")
     if not re.fullmatch(r"(?:[0-9a-f]{40}|(?:sha256:)?[0-9a-f]{64})", build):
         build = ""
-    result = evaluate_life(payload, release, valuation_date, build)
+    return EvaluationContext(valuation_date, release, build)
+
+
+def _evaluate(payload: object, correlation_id: str) -> JSONResponse:
+    return evaluate_in_context(payload, correlation_id, evaluation_context())
+
+
+def evaluate_in_context(
+    payload: object, correlation_id: str, context: EvaluationContext
+) -> JSONResponse:
+    result = evaluate_life(
+        payload, context.release, context.valuation_date, context.build
+    )
     if isinstance(result, Evaluation) and result.status == Status.TECHNICAL_ERROR:
         return _error(
             HTTPStatus.SERVICE_UNAVAILABLE,
@@ -187,15 +222,7 @@ def _evaluate(payload: object, correlation_id: str) -> JSONResponse:
             correlation_id,
         )
     content: dict = {"status": result.status, "reason_codes": []}
-    if release and build and release.start <= valuation_date < release.end:
-        content["provenance"] = {
-            "engine_build": build,
-            "release_id": release.release_id,
-            "release_manifest_sha256": release.digest,
-            "valuation_date": valuation_date.isoformat(),
-            "precision": PRECISION,
-            "rounding": ROUNDING_POLICY,
-        }
+    content["provenance"] = context.provenance()
     if isinstance(result, PricedEvaluation):
         content["quote"] = _public_quote(result)
     else:

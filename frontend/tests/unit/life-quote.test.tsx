@@ -60,8 +60,10 @@ const questions = [
 beforeEach(() => request.mockReset());
 
 test("starts or resumes Life in the selected workspace", async () => {
-  request.mockResolvedValueOnce(Response.json({ id: session }));
-  expect(await startLifeQuote(id)).toEqual({ session });
+  request.mockResolvedValueOnce(
+    Response.json({ id: session, snapshot_id: id }),
+  );
+  expect(await startLifeQuote(id)).toEqual({ session, snapshot: id });
   expect(request).toHaveBeenCalledWith(`/${id}/product-sessions`, {
     method: "POST",
     body: JSON.stringify({ product_id: "SYN_TERM_LIFE" }),
@@ -139,18 +141,31 @@ test("preserves technical and business statuses over the scoped route", async ()
   request.mockResolvedValueOnce(
     Response.json({ status: "TECHNICAL_ERROR" }, { status: 503 }),
   );
-  expect(await evaluateLifeQuote(id, session, { age: 35 })).toEqual({
+  expect(
+    await evaluateLifeQuote(
+      id,
+      session,
+      { age: 35 },
+      { snapshot: id, requestId: id },
+    ),
+  ).toEqual({
     status: "TECHNICAL_ERROR",
   });
   expect(request).toHaveBeenCalledWith(
     `/${id}/product-sessions/${session}/evaluate`,
     {
       method: "POST",
-      body: JSON.stringify({ facts: { age: 35 } }),
+      body: JSON.stringify({
+        facts: { age: 35 },
+        snapshot_id: id,
+        request_id: id,
+      }),
     },
   );
   request.mockResolvedValueOnce(Response.json({ status: "REFERRAL_REQUIRED" }));
-  expect(await evaluateLifeQuote(id, session, {})).toEqual({
+  expect(
+    await evaluateLifeQuote(id, session, {}, { snapshot: id, requestId: id }),
+  ).toEqual({
     status: "REFERRAL_REQUIRED",
   });
 });
@@ -168,6 +183,7 @@ test("renders a focusable status and native submission controls for pending ques
     answer: vi.fn(),
     start: vi.fn(),
     retry: vi.fn(),
+    revise: vi.fn(),
   });
   const html = renderToStaticMarkup(<LifeQuote workspace={id} />);
   expect(html).toContain('role="status" tabindex="-1"');
@@ -190,8 +206,41 @@ test("renders an explicit retry button for a transient fault", () => {
     answer: vi.fn(),
     start: vi.fn(),
     retry: vi.fn(),
+    revise: vi.fn(),
   });
   expect(renderToStaticMarkup(<LifeQuote workspace={id} />)).toContain(
     '<button type="button">Retry evaluation</button>',
   );
+});
+
+test("keeps revised evaluation context explicit and reports a stale snapshot", async () => {
+  request.mockResolvedValueOnce(new Response(null, { status: 409 }));
+  expect(
+    await evaluateLifeQuote(
+      id,
+      session,
+      { age: 35 },
+      { snapshot: id, requestId: session },
+    ),
+  ).toEqual({ status: "CONTEXT_CHANGED" });
+  expect(request).toHaveBeenCalledWith(
+    `/${id}/product-sessions/${session}/evaluate`,
+    {
+      method: "POST",
+      body: JSON.stringify({
+        facts: { age: 35 },
+        snapshot_id: id,
+        request_id: session,
+      }),
+    },
+  );
+});
+
+test("can explicitly re-evaluate the same product answers against changed confirmed facts", () => {
+  const form = new FormData();
+  form.set("amount", "150");
+  const facts = { amount: 150 };
+  expect(collectLifeAnswers(questions.slice(0, 1), form, facts, true)).toEqual({
+    facts,
+  });
 });

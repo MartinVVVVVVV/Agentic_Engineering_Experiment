@@ -1,6 +1,7 @@
 import asyncio
 import json
 from collections.abc import Iterator
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, date, datetime
 from pathlib import Path
 from time import time
@@ -41,6 +42,7 @@ def database_url() -> Iterator[str]:
                 "001_create_quote_workspace.sql",
                 "003_create_confirmed_customer_facts.sql",
                 "004_create_product_session.sql",
+                "005_create_quote_revision.sql",
             ):
                 conn.execute((migrations / name).read_text())
         yield url
@@ -340,3 +342,99 @@ def test_life_product_session_scopes_snapshot_and_preserves_exact_pricing(
     assert next_session["snapshot_id"] == changed.json()["snapshot_id"]
     assert next_session["id"] != product["id"]
     assert request("GET", session_path, owner).json() == product
+
+
+def test_owned_quote_revision_history_and_retry(
+    sessions, release_directory, monkeypatch
+):
+    path, owner = workspace(sessions)
+    confirmation = f"{path}/fact-confirmations"
+    snapshot = request(
+        "POST", confirmation, owner, json={"mode": "prospect", "version": 1, "age": 35}
+    ).json()
+    collection = f"{path}/product-sessions"
+    product = request(
+        "POST", collection, owner, json={"product_id": "SYN_TERM_LIFE"}
+    ).json()
+    session_path = f"{collection}/{product['id']}"
+    history_path = f"{session_path}/revisions"
+    fixture = json.loads(
+        (
+            Path(__file__).resolve().parents[1] / "fixtures/synthetic_life_pricing.json"
+        ).read_text()
+    )
+    monkeypatch.setenv("ADVISOR_LIFE_RELEASE_DIR", str(release_directory))
+    monkeypatch.setenv(
+        "ADVISOR_LIFE_RELEASE_MANIFEST_SHA256", fixture["manifest_sha256"]
+    )
+    monkeypatch.setenv("ADVISOR_LIFE_ENGINE_BUILD", "a" * 40)
+    monkeypatch.setattr(
+        life_api,
+        "utc_valuation_date",
+        lambda: date.fromisoformat(fixture["valuation_date"]),
+    )
+
+    def evaluate(facts, snapshot_id, request_key):
+        return request(
+            "POST",
+            f"{session_path}/evaluate",
+            owner,
+            json={
+                "facts": facts,
+                "snapshot_id": snapshot_id,
+                "request_id": request_key,
+            },
+        )
+
+    first_key = str(uuid4())
+    first = evaluate(fixture["defaults"], snapshot["snapshot_id"], first_key)
+    assert first.status_code == 200
+    assert first.json()["quote"]["monthly_premium"] == "390.29"
+    assert (
+        evaluate(fixture["defaults"], snapshot["snapshot_id"], first_key).json()
+        == first.json()
+    )
+    original = request("GET", history_path, owner).json()["revisions"]
+    assert len(original) == 1
+    assert original[0]["outcome"] == first.json()
+
+    changed = request(
+        "POST", confirmation, owner, json={"mode": "prospect", "version": 2, "age": 36}
+    ).json()
+    stale = evaluate(fixture["defaults"], snapshot["snapshot_id"], first_key)
+    assert stale.status_code == 409
+
+    revised = {**fixture["defaults"], "cover_amount": 1_500_000}
+    revised_key = str(uuid4())
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        attempts = [
+            executor.submit(evaluate, revised, changed["snapshot_id"], revised_key)
+            for _ in range(2)
+        ]
+    second, duplicate = (attempt.result() for attempt in attempts)
+    assert second.status_code == duplicate.status_code == 200
+    assert second.json() == duplicate.json()
+    assert second.json()["status"] == "QUOTED"
+    assert second.json()["quote"]["monthly_premium"] != "390.29"
+    assert (
+        evaluate(fixture["defaults"], changed["snapshot_id"], revised_key).status_code
+        == 409
+    )
+
+    monkeypatch.setenv("ADVISOR_LIFE_ENGINE_BUILD", "b" * 40)
+    assert evaluate(revised, changed["snapshot_id"], revised_key).status_code == 409
+    monkeypatch.delenv("ADVISOR_LIFE_RELEASE_DIR")
+    failed = evaluate(revised, changed["snapshot_id"], str(uuid4()))
+    assert failed.status_code == 503
+    assert "quote" not in failed.json()
+
+    foreign = key(sessions, "foreign")
+    assert request("GET", history_path, foreign).status_code == 404
+    assert request("POST", "/api/v1/auth/logout", owner).status_code == 204
+    resumed = request("GET", history_path, key(sessions)).json()
+    assert resumed["current_snapshot_id"] == changed["snapshot_id"]
+    assert len(resumed["revisions"]) == 2
+    assert resumed["revisions"][1] == original[0]
+    assert resumed["revisions"][0]["outcome"] == second.json()
+    assert resumed["revisions"][0]["facts"] == revised
+    assert resumed["revisions"][0]["snapshot_id"] == changed["snapshot_id"]
