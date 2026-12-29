@@ -74,3 +74,9 @@ The internal `CustomerAdapter` distinguishes found, denied, no match, invalid re
 Run `uv run --no-sync uvicorn app.endowment_mock:create_mock_from_environment --factory --host 127.0.0.1 --port 8011 --no-access-log` as a separate process. Inject a dedicated 24–160 character URL-safe workload token through `ADVISOR_ENDOWMENT_SERVICE_TOKEN`. The v1 contract is `POST /v1/endowment/evaluate` with bearer authentication, `schema_version: "1.0"`, `product_id: "SYN_ENDOWMENT"` and a `facts` object. The approved fixture uses confirmed age 35, five years and ZAR 1,000.00 per month. It returns a synthetic, non-guaranteed ZAR 60,000.00 maturity illustration. The consumer has a one-second elapsed deadline.
 
 For failure tests, start a separate instance with `ADVISOR_ENDOWMENT_MOCK_MODE` set to `delay`, `malformed`, or `unavailable`. The mode is controlled by the local operator at startup.
+
+### Life quote revision history
+
+Apply `migrations/005_create_quote_revision.sql` after migration 004. The owned session's `GET /{session_id}/revisions?offset=0` under the existing product-session collection returns the current confirmed snapshot ID and up to 20 revisions, newest first. Follow `next_offset` for older results.
+
+For explicit evaluations, include `snapshot_id` and a fresh UUID `request_id` alongside `facts` in the evaluation POST. Reuse the request ID only when retrying the same submission. The server validates the current confirmed snapshot before evaluating or replaying a saved result. A stale snapshot, changed input or changed pricing context on replay returns 409. Previously evaluated revisions keep their own confirmed snapshot and original engine outcome. Recovery records for technical failures belong to AE-21.

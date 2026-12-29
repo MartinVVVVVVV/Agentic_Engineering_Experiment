@@ -21,3 +21,5 @@ AE-9 traces REQ-003/015/016 and THR-002/005/006 to `backend/tests/features/custo
 AE-19 traces REQ-015/021 to `backend/tests/features/endowment_http.feature` and `backend/tests/unit/test_endowment_http.py`. Loopback checks cover the approved fixed fixture, insufficient and invalid facts, workload access and injected upstream failures.
 
 AE-16 traces REQ-008/009/011/019 and INV-03/05/07 to `frontend/tests/features/life_quote.feature` and `frontend/tests/unit/life-quote.test.tsx`. The component and action cases cover typed controls, answer validation and unchanged answers, the scoped evaluation request, distinct non-priced feedback and exact source terms. The Chrome keyboard walkthrough and PostgreSQL session acceptance provide complementary evidence.
+
+AE-17 traces REQ-002/010/014/016 and INV-02/04/06/07 to `backend/tests/features/quote_revision.feature` and the revision history cases in `backend/tests/acceptance/test_workspace_postgres.py`. The PostgreSQL cases cover the exact prior quote, new confirmed snapshot and provenance, authorised resume, parallel replay, changed context and preservation after a technical failure.

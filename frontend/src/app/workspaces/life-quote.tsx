@@ -3,6 +3,7 @@
 import { useId } from "react";
 import type { LifeFacts, LifeQuestion } from "./life-answers";
 import type { LifeOutcome } from "./life-quote-actions";
+import { LifeQuoteHistory } from "./life-quote-history";
 import { lifeMessages, useLifeQuote } from "./use-life-quote";
 
 export function LifeQuestionFields({
@@ -123,6 +124,7 @@ export function LifeQuote({ workspace }: { workspace: string }) {
     start,
     retry,
     answer,
+    revise,
   } = useLifeQuote(workspace);
 
   return (
@@ -153,6 +155,11 @@ export function LifeQuote({ workspace }: { workspace: string }) {
         </button>
       )}
       {outcome?.status === "QUOTED" && <LifeQuoteOutcome outcome={outcome} />}
+      <LifeQuoteHistory
+        workspace={workspace}
+        onRevise={revise}
+        renderOutcome={LifeQuoteOutcome}
+      />
     </section>
   );
 }

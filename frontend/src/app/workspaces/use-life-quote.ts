@@ -10,6 +10,8 @@ import {
   evaluateLifeQuote,
   startLifeQuote,
   type LifeOutcome,
+  type LifeHistoryPage,
+  type LifeRevision,
 } from "./life-quote-actions";
 
 export const lifeMessages: Record<LifeOutcome["status"], string> = {
@@ -21,6 +23,8 @@ export const lifeMessages: Record<LifeOutcome["status"], string> = {
     "The quote answers could not be accepted. Review the requested answers and try again.",
   TECHNICAL_ERROR:
     "Life quoting is temporarily unavailable. You can retry these answers.",
+  CONTEXT_CHANGED:
+    "The quote context changed. Refresh quote history and review the inputs before evaluating again.",
   SESSION_UNAVAILABLE:
     "The Life quote session is unavailable. Reopen the workspace or sign in again.",
 };
@@ -29,6 +33,10 @@ export function useLifeQuote(workspace: string) {
   const busy = useRef(false);
   const status = useRef<HTMLParagraphElement>(null);
   const [session, setSession] = useState<string>();
+  const [snapshot, setSnapshot] = useState<string>();
+  const [revalidate, setRevalidate] = useState(false);
+  const lastRequest = useRef<string>(undefined);
+
   const [facts, setFacts] = useState<LifeFacts>({});
   const [questions, setQuestions] = useState<LifeQuestion[]>([]);
   const [outcome, setOutcome] = useState<LifeOutcome>();
@@ -41,13 +49,18 @@ export function useLifeQuote(workspace: string) {
     status.current?.focus();
   }
 
-  async function run(currentSession?: string, answers: LifeFacts = {}) {
+  async function run(
+    currentSession?: string,
+    answers: LifeFacts = {},
+    currentSnapshot?: string,
+    retryId?: string,
+  ) {
     if (busy.current) return;
     busy.current = true;
     setPending(true);
     setMessage("Evaluating Life quote…");
     try {
-      if (!currentSession) {
+      if (!currentSession || !currentSnapshot) {
         const started = await startLifeQuote(workspace);
         if ("error" in started) {
           announce(started.error);
@@ -55,13 +68,19 @@ export function useLifeQuote(workspace: string) {
         }
         currentSession = started.session;
         setSession(currentSession);
+        currentSnapshot = started.snapshot;
+        setSnapshot(currentSnapshot);
       }
+      const requestId = retryId ?? crypto.randomUUID();
+      lastRequest.current = requestId;
       const result = await evaluateLifeQuote(
         workspace,
         currentSession,
         answers,
+        { snapshot: currentSnapshot, requestId },
       );
       setOutcome(result);
+      setRevalidate(false);
       if (result.status !== "INVALID_REQUEST") setFacts(answers);
       if (result.status === "INFORMATION_REQUIRED") {
         setQuestions(result.questions);
@@ -89,9 +108,29 @@ export function useLifeQuote(workspace: string) {
       questions,
       new FormData(event.currentTarget),
       facts,
+      revalidate,
     );
     if ("error" in collected) announce(collected.error);
-    else void run(session, collected.facts);
+    else void run(session, collected.facts, snapshot);
+  }
+
+  function revise(
+    currentSession: string,
+    page: LifeHistoryPage,
+    revision: LifeRevision,
+  ) {
+    if (busy.current) return;
+    setSession(currentSession);
+    setSnapshot(page.current_snapshot_id);
+    setRevalidate(revision.snapshot_id !== page.current_snapshot_id);
+    setFacts(revision.facts);
+    setQuestions(page.edit_questions);
+    setOutcome({
+      status: "INFORMATION_REQUIRED",
+      questions: page.edit_questions,
+    });
+    setQuestionSet((previous) => previous + 1);
+    announce("Review the saved answers, then submit the revised Life quote.");
   }
 
   return {
@@ -105,6 +144,10 @@ export function useLifeQuote(workspace: string) {
     status,
     answer,
     start: () => void run(),
-    retry: () => void run(session, facts),
+    retry: () => {
+      if (lastRequest.current)
+        void run(session, facts, snapshot, lastRequest.current);
+    },
+    revise,
   };
 }
