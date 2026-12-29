@@ -4,6 +4,7 @@ import os
 from http import HTTPStatus
 from json import dumps
 from logging import getLogger
+from time import monotonic
 from typing import Annotated
 from uuid import UUID
 
@@ -89,6 +90,7 @@ def resolve_exception(
 
 
 async def _retry_endowment(owner: str, workspace: UUID, correlation: UUID, case: dict):
+    started_at = monotonic()
     replay = case["replay"]
     today = life_api.utc_valuation_date()
     if replay["context"] != upstream_context("ENDOWMENT", today):
@@ -129,6 +131,7 @@ async def _retry_endowment(owner: str, workspace: UUID, correlation: UUID, case:
         attempt,
         outcome,
         recovery_case=correlation,
+        started_at=started_at,
     )
     return True
 

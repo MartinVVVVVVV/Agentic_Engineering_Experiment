@@ -41,7 +41,8 @@ def start_owned(owner: str, workspace: UUID, product: str) -> ProductSession:
             """INSERT INTO quote_product_session
                    (id, workspace_id, snapshot_version, product_id)
                VALUES (%s, %s, %s, %s)
-               ON CONFLICT (workspace_id, snapshot_version, product_id) DO NOTHING""",
+               ON CONFLICT (workspace_id, snapshot_version, product_id)
+               DO UPDATE SET last_activity_at = clock_timestamp()""",
             (uuid4(), workspace, version, product),
         )
         saved = cursor.execute(

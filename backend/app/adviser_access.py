@@ -34,7 +34,12 @@ class HideSensitiveQuery(Filter):
         if isinstance(args, tuple) and len(args) == 5:
             address, method, target, version, status = args
             if isinstance(target, str) and target.startswith(
-                ("/api/v1/auth/", "/api/v1/life-quotes/")
+                (
+                    "/api/v1/auth/",
+                    "/api/v1/life-quotes/",
+                    "/api/v1/workspaces",
+                    "/api/v1/experiment/",
+                )
             ):
                 record.args = (
                     address,

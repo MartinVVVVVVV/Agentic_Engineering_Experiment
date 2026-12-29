@@ -168,12 +168,19 @@ def test_customer_lookup_returns_same_safe_message(
         CustomerAdapter, "from_environment", lambda: object.__new__(CustomerAdapter)
     )
     monkeypatch.setattr(CustomerAdapter, "lookup", lookup)
+    from app import experiment_evidence
+
+    recorded = []
+    monkeypatch.setattr(
+        experiment_evidence, "record_customer_lookup", lambda *a: recorded.append(a)
+    )
     result = exchange(
         "POST",
         f"{PATH}/{workspace_id}/customer-lookup",
         session=adviser_sessions[0],
         json={"reference": reference},
     )
+    assert recorded == [("first", workspace_id, workspace_id)]
     assert result.json() == {
         "detail": "Customer facts are unavailable for this reference"
     }

@@ -73,6 +73,7 @@ def test_record_uses_owner_and_case_state(db):
         "NO_EFFECTIVE_RELEASE",
         "MANUAL_REQUIRED",
         None,
+        None,
         WORKSPACE,
         "owner",
     )
@@ -200,7 +201,8 @@ def test_endowment_retry_uses_original_context(monkeypatch, status, result, fini
     assert save.called is result
     assert finish.called is finishes
     if result:
-        assert save.call_args.kwargs == {"recovery_case": CASE}
+        assert save.call_args.kwargs["recovery_case"] == CASE
+        assert isinstance(save.call_args.kwargs["started_at"], float)
     monkeypatch.setenv("ADVISOR_ENDOWMENT_API_ORIGIN", "http://127.0.0.1:8012")
     with pytest.raises(recovery_store.RecoveryConflict):
         asyncio.run(processing_recovery._perform_retry(*ARGS, case))

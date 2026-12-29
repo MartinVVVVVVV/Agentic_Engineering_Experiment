@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import AwareDatetime, BaseModel, Field, ValidationError
 from starlette.concurrency import run_in_threadpool
 
-from app import recovery_store
+from app import experiment_evidence, recovery_store
 from app import workspace_repository as repo
 from app.adviser_access import NO_STORE, require_same_origin
 from app.customer_api import (
@@ -119,6 +119,13 @@ async def _lookup(
             503,
             "Customer service unavailable. Retry this lookup.",
             {**NO_STORE, "X-Correlation-ID": str(result.correlation_id)},
+        )
+    with _workspace_errors():
+        await run_in_threadpool(
+            experiment_evidence.record_customer_lookup,
+            owner,
+            workspace_id,
+            result.correlation_id,
         )
     if result.facts is None or result.freshness is None:
         raise HTTPException(

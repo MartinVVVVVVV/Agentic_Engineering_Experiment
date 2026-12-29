@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from hashlib import sha256
 from http import HTTPStatus
 from json import dumps, loads
+from time import monotonic
 from uuid import UUID, uuid4
 
 from psycopg.rows import dict_row
@@ -82,12 +83,13 @@ def _insert_revision(
     request_key: str,
     facts: dict,
     outcome: dict,
+    evaluation_ms: int | None,
 ) -> None:
     cursor.execute(
         """INSERT INTO quote_revision
                (id, session_id, workspace_id, snapshot_version,
-                request_key, facts, outcome)
-               VALUES (%s, %s, %s, %s, %s, %s, %s)""",
+                request_key, facts, outcome, evaluation_ms)
+               VALUES (%s, %s, %s, %s, %s, %s, %s, %s)""",
         (
             uuid4(),
             session,
@@ -96,6 +98,7 @@ def _insert_revision(
             request_key,
             Jsonb(facts),
             Jsonb(outcome),
+            evaluation_ms,
         ),
     )
 
@@ -175,6 +178,7 @@ def save_endowment(
     outcome: dict,
     *,
     recovery_case: UUID | None = None,
+    started_at: float | None = None,
 ) -> dict:
     with _connect() as conn, conn.cursor(row_factory=dict_row) as cursor:
         _, snapshot = _scope(cursor, owner, workspace, session, lock=True)
@@ -202,6 +206,9 @@ def save_endowment(
             key,
             attempt.facts,
             {**outcome, "provenance": ENDOWMENT_PROVENANCE},
+            round((monotonic() - started_at) * 1000)
+            if started_at is not None
+            else None,
         )
         if recovery_case is not None:
             recovery_store.finish_linked(
@@ -235,6 +242,7 @@ def evaluate(
     request_id: UUID | None,
     correlation: str,
 ) -> JSONResponse:
+    started_at = monotonic()
     with _connect() as conn, conn.cursor(row_factory=dict_row) as cursor:
         owned, snapshot = _scope(cursor, owner, workspace, session, lock=True)
         if snapshot_id is None:
@@ -306,5 +314,6 @@ def evaluate(
                 request_key,
                 facts,
                 loads(response.body),
+                round((monotonic() - started_at) * 1000),
             )
         return response

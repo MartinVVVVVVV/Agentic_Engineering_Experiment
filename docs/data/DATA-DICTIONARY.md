@@ -82,3 +82,12 @@ Scaffold only; populate just in time during implementation stories that introduc
 | processing_exception.state, attempts, retry_started_at | Recovery state and one durable retry claim | At most one retry | Protected operational metadata | Recovery service | Authorised operator commands |
 | processing_exception.replay | Required inputs and trusted context for an eligible retry | Optional JSON | Protected synthetic facts | Initiating operation | Never in diagnostics or operator API output, cleared on resolution |
 | processing_exception_event | Actor, action, time and optional linked revision or fact snapshot | Append-only | Protected audit evidence | Recovery service | Retained to authorised experiment reset |
+
+## Experiment evidence
+
+| Entity.field | Meaning / type | Required / constraint | Classification | Source / owner | Retention or special handling |
+|---|---|---|---|---|---|
+| customer_lookup_audit | Actor, workspace, opaque correlation and server event time | Append-only, unique correlation, owned workspace foreign key | Protected synthetic audit evidence | Customer lookup | Until authorised experiment reset |
+| quote_product_session.last_activity_at | Server activity timestamp for opening an owned product session | Required, migration time for existing sessions | Protected synthetic metadata | Product session | Combined with latest recorded evaluation for the inactivity window |
+| quote_revision.evaluation_ms, processing_exception.evaluation_ms | Synthetic machine evaluation time in whole milliseconds | Optional non-negative integer for durable outcomes | Safe timing within protected source records | Product evaluation | Aggregated by outcome, retained until authorised experiment reset |
+| experiment_support_touch | Reviewer scope, idempotency UUID, elapsed minutes and recording time | Append-only, non-negative elapsed minutes, unique scope and request | Protected synthetic operational metadata | Explicit reviewer command | Only total touches and minutes exposed in measures, retained until authorised experiment reset |

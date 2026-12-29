@@ -211,6 +211,7 @@ async def _evaluate_endowment(
             correlation,
         )
 
+    started_at = monotonic()
     attempt = await run_in_threadpool(
         quote_revisions.prepare_endowment,
         adviser_id,
@@ -253,6 +254,7 @@ async def _evaluate_endowment(
                 code,
                 session=session_id,
                 replay=replay,
+                evaluation_ms=round((monotonic() - started_at) * 1000),
             )
         elif result.status == "INVALID_REQUEST":
             status = HTTPStatus.UNPROCESSABLE_CONTENT
@@ -265,6 +267,7 @@ async def _evaluate_endowment(
                 evaluation.request_id,
                 attempt,
                 outcome,
+                started_at=started_at,
             )
     return JSONResponse(
         outcome,
@@ -331,6 +334,7 @@ async def evaluate_session(
                         "life",
                         loads(outcome.body)["reason_codes"][0],
                         session=session_id,
+                        evaluation_ms=round((monotonic() - start) * 1000),
                     )
         except quote_revisions.EvaluationStale:
             raise HTTPException(
