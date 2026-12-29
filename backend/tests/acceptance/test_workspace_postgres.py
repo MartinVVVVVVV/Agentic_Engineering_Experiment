@@ -40,11 +40,13 @@ def database_url() -> Iterator[str]:
         with psycopg.connect(url, autocommit=True) as conn:
             for name in (
                 "001_create_quote_workspace.sql",
+                "002_create_life_release_registry.sql",
                 "003_create_confirmed_customer_facts.sql",
                 "004_create_product_session.sql",
                 "005_create_quote_revision.sql",
                 "006_create_quote_preference.sql",
                 "007_create_processing_recovery.sql",
+                "008_create_experiment_evidence.sql",
             ):
                 conn.execute((migrations / name).read_text())
         yield url
@@ -567,6 +569,21 @@ def test_preference_is_owned_idempotent_and_valid_only_for_current_confirmed_inp
             (refreshed.json()["current"]["reference"], "owner"),
         ]
 
+    monkeypatch.setenv("ADVISOR_EXPERIMENT_REVIEWERS", '["owner", "foreign"]')
+    events = request("GET", "/api/v1/experiment/audit", key(sessions)).json()["events"]
+    preference_events = [
+        event for event in events if event["action"] == "quote_preference"
+    ]
+    assert {event["reference"] for event in preference_events} == {
+        str(reference) for reference, _ in history
+    }
+    assert (
+        request("GET", "/api/v1/experiment/audit", key(sessions, "foreign")).json()[
+            "events"
+        ]
+        == []
+    )
+
 
 def test_endowment_journey_with_real_mock_preserves_life(
     sessions, release_directory, monkeypatch, endowment_http
@@ -847,3 +864,205 @@ def test_scoped_processing_recovery_single_effect_and_stale_context(
             "SELECT replay IS NULL FROM processing_exception WHERE correlation_id = %s",
             (done["correlation_id"],),
         ).fetchone() == (True,)
+
+    monkeypatch.setenv("ADVISOR_EXPERIMENT_REVIEWERS", '["owner"]')
+    events = request("GET", "/api/v1/experiment/audit", owner).json()["events"]
+    assert {
+        event["action"]
+        for event in events
+        if event["reference"] == done["correlation_id"]
+    } == {"retry_claimed", "retry_succeeded"}
+    measured = request("GET", "/api/v1/experiment/measures", owner).json()
+    assert measured["outcomes"]["quoted"] == 1
+    assert measured["evaluation_latency_ms"]["quoted"]["samples"] == 1
+    assert measured["outcomes"]["technical_failure"] == 3
+
+
+def test_experiment_evidence_is_scoped_safe_and_counts_distinct_outcomes(
+    sessions, database_url, monkeypatch, caplog, release_directory
+):
+    from app import endowment_api
+    from app.endowment_contract import Outcome
+    from app.endowment_mock import FIXTURE_QUOTE
+
+    root = "/api/v1/experiment"
+    monkeypatch.setenv("ADVISOR_EXPERIMENT_REVIEWERS", '["owner", "foreign"]')
+    path, owner = workspace(sessions)
+    foreign = key(sessions, "foreign")
+    foreign_path = request("POST", PATH, foreign).headers["location"]
+    product = {"product_id": "SYN_ENDOWMENT"}
+
+    async def lookup(self, reference, scope):
+        return CustomerResult(
+            CustomerStatus.FOUND,
+            uuid4(),
+            CustomerFacts(
+                synthetic_only=True,
+                age=35,
+                source="mock",
+                source_version="1",
+                observed_at=datetime.now(UTC),
+            ),
+            "FRESH",
+        )
+
+    monkeypatch.setattr(
+        CustomerAdapter, "from_environment", lambda: object.__new__(CustomerAdapter)
+    )
+    monkeypatch.setattr(CustomerAdapter, "lookup", lookup)
+    raw_reference = str(uuid4())
+    for workspace_path, cookie in ((path, owner), (foreign_path, foreign)):
+        looked_up = request(
+            "POST",
+            f"{workspace_path}/customer-lookup",
+            cookie,
+            json={"reference": raw_reference},
+        )
+        assert looked_up.status_code == 200
+
+    status = "QUOTED"
+
+    async def evaluate(facts, correlation):
+        if status == "QUOTED":
+            return Outcome(status="QUOTED", quote=FIXTURE_QUOTE)
+        return Outcome(status=status)
+
+    monkeypatch.setattr(endowment_api, "evaluate", evaluate)
+
+    def open_product(version, product_input=product):
+        snapshot = request(
+            "POST",
+            f"{path}/fact-confirmations",
+            owner,
+            json={"mode": "prospect", "version": version, "age": 35},
+        )
+        assert snapshot.status_code == 201
+        session = request(
+            "POST", f"{path}/product-sessions", owner, json=product_input
+        ).json()
+        return session["id"], snapshot.json()["snapshot_id"]
+
+    fixture = json.loads(
+        (
+            Path(__file__).resolve().parents[1] / "fixtures/synthetic_life_pricing.json"
+        ).read_text()
+    )
+    monkeypatch.setenv("ADVISOR_LIFE_RELEASE_DIR", str(release_directory))
+    monkeypatch.setenv(
+        "ADVISOR_LIFE_RELEASE_MANIFEST_SHA256", fixture["manifest_sha256"]
+    )
+    monkeypatch.setenv("ADVISOR_LIFE_ENGINE_BUILD", "a" * 40)
+    monkeypatch.setattr(
+        life_api,
+        "utc_valuation_date",
+        lambda: date.fromisoformat(fixture["valuation_date"]),
+    )
+    for version, status in enumerate(
+        ("QUOTED", "REFERRAL_REQUIRED", "TECHNICAL_ERROR"), 1
+    ):
+        referral = status == "REFERRAL_REQUIRED"
+        selected = {"product_id": "SYN_TERM_LIFE"} if referral else product
+        session, snapshot = open_product(version, selected)
+        body = {
+            "snapshot_id": snapshot,
+            "request_id": str(uuid4()),
+            "facts": (fixture["defaults"] | {"occupation": "hazardous"})
+            if referral
+            else {
+                "monthly_contribution": "1000.00",
+                "term_years": 5,
+            },
+        }
+        result = request(
+            "POST", f"{path}/product-sessions/{session}/evaluate", owner, json=body
+        )
+        assert result.status_code == (503 if status == "TECHNICAL_ERROR" else 200)
+        assert result.json()["status"] == status
+        if status == "QUOTED":
+            replay = request(
+                "POST",
+                f"{path}/product-sessions/{session}/evaluate",
+                owner,
+                json=body,
+            )
+            assert replay.json() == result.json()
+
+    incomplete, _ = open_product(4)
+    open_product(5)
+    with psycopg.connect(database_url) as conn:
+        conn.execute(
+            "UPDATE quote_product_session SET last_activity_at = "
+            "clock_timestamp() - INTERVAL '30 minutes' WHERE id = %s",
+            (incomplete,),
+        )
+
+    with psycopg.connect(database_url) as conn:
+        conn.execute(
+            """INSERT INTO life_release_event
+                   (release_id, manifest_sha256, operation, actor_id,
+                    approval_ref, regression_ref)
+               VALUES ('synthetic-test', %s, 'activate', 'owner', 'protected',
+                       'protected'),
+                      ('synthetic-test', %s, 'rollback', 'foreign', 'protected',
+                       'protected')""",
+            ("a" * 64, "a" * 64),
+        )
+
+    support = {"request_id": str(uuid4()), "elapsed_minutes": 12}
+    assert request("POST", f"{root}/support", owner, json=support).status_code == 204
+    assert request("POST", f"{root}/support", owner, json=support).status_code == 204
+    invalid = request(
+        "POST", f"{root}/support", owner, json=support | {"notes": raw_reference}
+    )
+    assert invalid.status_code == 422
+    assert invalid.headers["cache-control"] == "no-store"
+    assert raw_reference not in invalid.text
+    assert (
+        request(
+            "POST", f"{root}/support", owner, json=support | {"elapsed_minutes": 13}
+        ).status_code
+        == 409
+    )
+
+    audit_response = request("GET", f"{root}/audit", owner)
+    assert audit_response.status_code == 200
+    events = audit_response.json()["events"]
+    assert {event["action"] for event in events} == {
+        "customer_lookup",
+        "quote_revision",
+        "pricing_activate",
+    }
+    assert len(events) == 4
+    workspace_events = [
+        event for event in events if event["action"] != "pricing_activate"
+    ]
+    assert all(
+        event["actor"] == "owner"
+        and event["scope"] == path.rsplit("/", 1)[-1]
+        and event["occurred_at"]
+        and event["reference"]
+        for event in workspace_events
+    )
+    assert "protected" not in audit_response.text
+    foreign_events = request("GET", f"{root}/audit", foreign).json()["events"]
+    assert {event["action"] for event in foreign_events} == {
+        "customer_lookup",
+        "pricing_rollback",
+    }
+    assert all(event["actor"] == "foreign" for event in foreign_events)
+
+    measured = request("GET", f"{root}/measures", owner)
+    assert measured.status_code == 200
+    assert measured.json()["outcomes"] == {
+        "quoted": 1,
+        "referred": 1,
+        "technical_failure": 1,
+        "abandoned": 1,
+    }
+    assert measured.json()["support"] == {"touches": 1, "elapsed_minutes": 12}
+    assert measured.json()["evaluation_latency_ms"]["quoted"]["samples"] == 1
+    foreign_measures = request("GET", f"{root}/measures", foreign).json()
+    assert sum(foreign_measures["outcomes"].values()) == 0
+    assert foreign_measures["support"] == {"touches": 0, "elapsed_minutes": 0}
+    for output in (measured.text, audit_response.text, caplog.text):
+        assert "1000.00" not in output and raw_reference not in output

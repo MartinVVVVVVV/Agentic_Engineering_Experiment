@@ -128,8 +128,8 @@ def test_new_revision_keeps_external_provenance(cursor):
     )
     query, params = cursor.execute.call_args.args
     assert "INSERT INTO quote_revision" in query
-    assert params[-2].obj == FACTS
-    assert params[-1].obj == {
+    assert params[-3].obj == FACTS
+    assert params[-2].obj == {
         **OUTCOME,
         "provenance": quote_revisions.ENDOWMENT_PROVENANCE,
     }

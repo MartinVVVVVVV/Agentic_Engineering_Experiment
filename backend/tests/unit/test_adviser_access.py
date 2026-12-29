@@ -161,7 +161,15 @@ def test_inactive_adviser_and_expired_sessions_are_denied(
     assert expired.value.status_code == HTTPStatus.SERVICE_UNAVAILABLE
 
 
-@pytest.mark.parametrize("path", [access.CALLBACK_PATH, "/api/v1/life-quotes/evaluate"])
+@pytest.mark.parametrize(
+    "path",
+    [
+        access.CALLBACK_PATH,
+        "/api/v1/life-quotes/evaluate",
+        "/api/v1/workspaces/synthetic/customer-lookup",
+        "/api/v1/experiment/audit",
+    ],
+)
 def test_sensitive_query_is_absent_from_access_log(path: str) -> None:
     record = logging.LogRecord(
         "uvicorn.access",

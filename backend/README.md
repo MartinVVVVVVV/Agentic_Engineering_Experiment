@@ -94,3 +94,13 @@ Set `ADVISOR_ENDOWMENT_API_ORIGIN` to the isolated synthetic mock's origin and c
 Apply migration 007 after the quote history and preference migrations. Set `ADVISOR_RECOVERY_OPERATORS` to a JSON list of explicitly authorised synthetic adviser IDs. An operator can only recover cases in a workspace that they own. List and inspect cases under `/api/v1/workspaces/{workspace_id}/processing-exceptions`. The list and case detail return opaque references, safe codes, state and audit evidence. They exclude replay inputs.
 
 Use a same-origin authenticated POST to `/{correlation}/retry` for the one permitted transient retry or `/{correlation}/resolve` to record manual resolution. Repeating a retry or resolve command returns the existing case, with one durable attempt or resolution effect. A changed workspace, source or valuation context requires a new authorised evaluation. Configuration faults, malformed responses and unexpected failures require manual resolution. Recovery clears replay inputs after resolution and keeps protected evidence through the authorised experiment reset.
+
+### Synthetic experiment evidence
+
+Apply migration 008 after migrations 001–007. Grant review access explicitly through the server-side `ADVISOR_EXPERIMENT_REVIEWERS` JSON array of active adviser IDs. A review grant covers the adviser's own workspace evidence and pricing release actions they performed.
+
+- `GET /api/v1/experiment/audit` returns actor, action, scope, trusted time and a reference. Use the returned `next_offset` for pagination.
+- `GET /api/v1/experiment/measures` returns scoped outcome and abandonment counts, mean evaluation milliseconds with sample counts, and separate support touches and minutes. Each stored evaluation revision and each durable product failure is counted once. An incomplete session qualifies after 30 minutes from its last open or recorded evaluation. Older sessions without activity timestamps start at the migration time. Historical outcomes without a measured duration contribute only to counts.
+- `POST /api/v1/experiment/support` accepts a synthetic UUID `request_id` and non-negative decimal `elapsed_minutes`. Repeating a request with the same duration records a single touch. A changed duration for the same key returns a conflict. The write requires the existing same-origin adviser session.
+
+Machine timings use monotonic time for product evaluation through the persisted outcome boundary. The lifecycle counts measure synthetic activity. Retain the protected evidence and measurements until the authorised experiment reset.

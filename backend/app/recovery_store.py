@@ -34,14 +34,15 @@ def record(
     *,
     session: UUID | None = None,
     replay: dict | None = None,
+    evaluation_ms: int | None = None,
 ) -> None:
     try:
         with _connect() as conn:
             written = conn.execute(
                 """INSERT INTO processing_exception
                        (correlation_id, workspace_id, session_id, operation,
-                        safe_code, state, replay)
-                   SELECT %s, id, %s, %s, %s, %s, %s FROM quote_workspace
+                        safe_code, state, replay, evaluation_ms)
+                   SELECT %s, id, %s, %s, %s, %s, %s, %s FROM quote_workspace
                    WHERE id = %s AND owner_adviser_id = %s
                    ON CONFLICT (correlation_id) DO NOTHING""",
                 (
@@ -51,6 +52,7 @@ def record(
                     code,
                     "OPEN" if replay is not None else "MANUAL_REQUIRED",
                     Jsonb(replay) if replay is not None else None,
+                    evaluation_ms,
                     workspace,
                     owner,
                 ),
