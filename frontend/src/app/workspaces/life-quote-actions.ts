@@ -1,6 +1,7 @@
 "use server";
 
 import { isWorkspaceId, workspaceRequest } from "./api";
+import type { EndowmentOutcome } from "./endowment-types";
 import type { LifeFacts, LifeQuestion } from "./life-answers";
 
 export type LifeOutcome =
@@ -26,18 +27,26 @@ export type LifeOutcome =
         | "CONTEXT_CHANGED";
     };
 
-export async function startLifeQuote(
+export type ProductId = "SYN_TERM_LIFE" | "SYN_ENDOWMENT";
+
+export async function startQuoteSession(
   workspace: string,
+  product: ProductId,
 ): Promise<{ session: string; snapshot: string } | { error: string }> {
-  if (typeof workspace !== "string" || !isWorkspaceId(workspace))
-    return { error: "This workspace is unavailable." };
+  if (
+    typeof workspace !== "string" ||
+    !isWorkspaceId(workspace) ||
+    (product !== "SYN_TERM_LIFE" && product !== "SYN_ENDOWMENT")
+  )
+    return { error: "This quote session is unavailable." };
+  const name = product === "SYN_TERM_LIFE" ? "Life" : "Endowment";
   const response = await workspaceRequest(`/${workspace}/product-sessions`, {
     method: "POST",
-    body: JSON.stringify({ product_id: "SYN_TERM_LIFE" }),
+    body: JSON.stringify({ product_id: product }),
   });
   if (response.status === 409)
     return {
-      error: "Confirm the workspace facts before starting a Life quote.",
+      error: `Confirm the workspace facts before starting a ${name} quote.`,
     };
   if (response.ok) {
     const product = await response.json();
@@ -50,7 +59,11 @@ export async function startLifeQuote(
       return { session: product.id, snapshot: product.snapshot_id };
     }
   }
-  return { error: "The Life quote session could not be opened. Try again." };
+  return { error: `The ${name} quote session could not be opened. Try again.` };
+}
+
+export async function startLifeQuote(workspace: string) {
+  return startQuoteSession(workspace, "SYN_TERM_LIFE");
 }
 
 export async function evaluateLifeQuote(
@@ -101,30 +114,33 @@ export async function evaluateLifeQuote(
   return { status: "TECHNICAL_ERROR" };
 }
 
-export type LifeRevision = {
+export type ProductOutcome = LifeOutcome | EndowmentOutcome;
+
+export type QuoteRevision<T extends ProductOutcome = LifeOutcome> = {
   id: string;
   snapshot_id: string;
   created_at: string;
   facts: LifeFacts;
-  outcome: LifeOutcome;
+  outcome: T;
 };
 
-export type LifeHistoryPage = {
+export type QuoteHistoryPage<T extends ProductOutcome = LifeOutcome> = {
   current_snapshot_id: string;
-  revisions: LifeRevision[];
+  revisions: QuoteRevision<T>[];
   edit_questions: LifeQuestion[];
   next_offset: number | null;
 };
 
-export type LifeSessionPage = {
+export type ProductSessionPage = {
   sessions: { id: string; snapshot_id: string; product_id: string }[];
   next_offset: number | null;
 };
 
-export async function listLifeSessions(
+export async function listProductSessions(
   workspace: string,
   offset: number,
-): Promise<LifeSessionPage | null> {
+  product: ProductId,
+): Promise<ProductSessionPage | null> {
   if (
     typeof workspace !== "string" ||
     !isWorkspaceId(workspace) ||
@@ -132,17 +148,19 @@ export async function listLifeSessions(
     offset < 0
   )
     return null;
+  if (product !== "SYN_TERM_LIFE" && product !== "SYN_ENDOWMENT") return null;
   const result = await workspaceRequest(
-    `/${workspace}/product-sessions?offset=${offset}`,
+    `/${workspace}/product-sessions?offset=${offset}&product_id=${product}`,
   );
   return result.ok ? result.json() : null;
 }
 
-export async function readLifeHistory(
+export async function readProductHistory<T extends ProductOutcome>(
   workspace: string,
   session: string,
   offset: number,
-): Promise<LifeHistoryPage | null> {
+  product: ProductId,
+): Promise<QuoteHistoryPage<T> | null> {
   if (
     typeof workspace !== "string" ||
     !isWorkspaceId(workspace) ||
@@ -155,7 +173,9 @@ export async function readLifeHistory(
   const result = await workspaceRequest(
     `/${workspace}/product-sessions/${session}/revisions?offset=${offset}`,
   );
-  return result.ok ? result.json() : null;
+  if (!result.ok) return null;
+  const page = await result.json();
+  return page?.product_id === product ? page : null;
 }
 
 export type LifePreference = {

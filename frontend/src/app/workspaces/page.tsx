@@ -7,6 +7,7 @@ import {
   type WorkspacePage,
 } from "./api";
 
+import { EndowmentQuote } from "./endowment-quote";
 import { FactConfirmation } from "./fact-confirmation";
 import { LifeQuote } from "./life-quote";
 
@@ -113,6 +114,10 @@ export default async function Workspaces({
           <FactConfirmation key={workspace.id} workspace={workspace} />
           <LifeQuote
             key={`life-${workspace.id}-${workspace.version}`}
+            workspace={workspace.id}
+          />
+          <EndowmentQuote
+            key={`endowment-${workspace.id}-${workspace.version}`}
             workspace={workspace.id}
           />
         </section>

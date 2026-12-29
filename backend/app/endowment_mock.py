@@ -5,68 +5,23 @@ import os
 from datetime import date
 from hmac import compare_digest
 from http import HTTPStatus
-from typing import Annotated, Literal
 
 from fastapi import FastAPI, Request, Response
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, Field
 
 from app.customer_api import valid_service_token
+from app.endowment_contract import (
+    REQUEST_SCHEMA,
+    EvaluationRequest,
+    Facts,
+    Outcome,
+    Question,
+    Quote,
+)
 from app.life_release import strict_json
 
 NO_STORE = {"Cache-Control": "no-store"}
 MAX_BYTES = 2048
-PRODUCT = "SYN_ENDOWMENT"
-Money = Annotated[str, Field(pattern=r"^(0|[1-9][0-9]{0,8})\.[0-9]{2}$")]
-
-
-class Facts(BaseModel, extra="forbid", strict=True):
-    confirmed_age: Annotated[int, Field(ge=0, le=120)] | None = None
-    monthly_contribution: Money | None = None
-    term_years: Annotated[int, Field(ge=1, le=60)] | None = None
-
-
-class EvaluationRequest(BaseModel, extra="forbid", strict=True):
-    schema_version: Literal["1.0"]
-    product_id: Literal["SYN_ENDOWMENT"]
-    facts: Facts
-
-
-REQUEST_SCHEMA = EvaluationRequest.model_json_schema()
-REQUEST_SCHEMA["properties"]["facts"] = REQUEST_SCHEMA.pop("$defs")["Facts"]
-
-
-class Quote(BaseModel, frozen=True):
-    source_quote_id: str
-    currency: Literal["ZAR"]
-    monthly_contribution: Money
-    term_years: int
-    illustration: Money
-    valid_until_exclusive: date
-    conditions: tuple[str, ...]
-
-
-class Question(BaseModel, frozen=True):
-    id: str
-    label: str
-    type: Literal["integer", "decimal"]
-
-
-class Outcome(BaseModel):
-    schema_version: Literal["1.0"] = "1.0"
-    synthetic_only: Literal[True] = True
-    status: Literal[
-        "QUOTED",
-        "INFORMATION_REQUIRED",
-        "INVALID_REQUEST",
-        "UNAVAILABLE",
-        "DENIED",
-        "TECHNICAL_ERROR",
-    ]
-    quote: Quote | None = None
-    questions: tuple[Question, ...] | None = None
-
-
 FIXTURE_FACTS = Facts(confirmed_age=35, monthly_contribution="1000.00", term_years=5)
 FIXTURE_QUOTE = Quote(
     source_quote_id="SYN-ENDOWMENT-001",

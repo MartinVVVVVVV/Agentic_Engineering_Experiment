@@ -55,11 +55,11 @@ def valid_service_token(token: str) -> bool:
     return re.fullmatch(r"[A-Za-z0-9_-]{24,160}", token) is not None
 
 
-def _mock_origin(value: str) -> str:
+def isolated_mock_origin(value: str, allowed_hosts: set[str]) -> str:
     parsed = urlsplit(value)
     if (
         parsed.scheme not in {"http", "https"}
-        or parsed.hostname not in ALLOWED_HOSTS
+        or parsed.hostname not in allowed_hosts
         or parsed.username is not None
         or parsed.password is not None
         or parsed.path not in {"", "/"}
@@ -68,7 +68,7 @@ def _mock_origin(value: str) -> str:
         or parsed.port == 0
         or any(ord(character) < 33 for character in value)
     ):
-        raise ValueError("Expected an isolated synthetic Customer mock origin")
+        raise ValueError("Expected an isolated synthetic mock origin")
     return value.rstrip("/")
 
 
@@ -134,7 +134,7 @@ class CustomerAdapter:
         *,
         clock: Callable[[], datetime] = utc_now,
     ) -> None:
-        self.origin = _mock_origin(origin)
+        self.origin = isolated_mock_origin(origin, ALLOWED_HOSTS)
         if not valid_service_token(service_token):
             raise ValueError("Customer service credential is missing or invalid")
         self._token = service_token

@@ -1,9 +1,9 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test, vi } from "vitest";
-import { LifeQuoteHistory } from "../../src/app/workspaces/life-quote-history";
-import { useLifeHistory } from "../../src/app/workspaces/use-life-history";
+import { ProductQuoteHistory } from "../../src/app/workspaces/product-quote-history";
+import { useProductHistory } from "../../src/app/workspaces/use-product-history";
 
-vi.mock("../../src/app/workspaces/use-life-history");
+vi.mock("../../src/app/workspaces/use-product-history");
 
 const workspace = "1fc799ee-840f-4ffe-9e01-b4f0805b36f6";
 const session = "4a82b4d2-6d9c-45f0-9958-b89a42a82923";
@@ -20,7 +20,7 @@ const controls = {
 };
 const render = () =>
   renderToStaticMarkup(
-    <LifeQuoteHistory
+    <ProductQuoteHistory
       workspace={workspace}
       onRevise={vi.fn()}
       renderOutcome={({ outcome }) => <p>{outcome.status}</p>}
@@ -28,7 +28,7 @@ const render = () =>
   );
 
 test("provides a native control to open authorised saved sessions", () => {
-  vi.mocked(useLifeHistory).mockReturnValue({
+  vi.mocked(useProductHistory).mockReturnValue({
     ...controls,
     notice: "",
     pending: false,
@@ -42,7 +42,7 @@ test("provides a native control to open authorised saved sessions", () => {
 });
 
 test("shows saved revisions and an editing action only for a priced outcome", () => {
-  vi.mocked(useLifeHistory).mockReturnValue({
+  vi.mocked(useProductHistory).mockReturnValue({
     ...controls,
     notice: "Quote history loaded.",
     pending: false,
@@ -111,7 +111,7 @@ test("shows the current handoff reference and labels an expired revision", () =>
     conditions: [],
   };
   const reference = "c87f9019-d45b-4713-b82a-fc335d46c04c";
-  vi.mocked(useLifeHistory).mockReturnValue({
+  vi.mocked(useProductHistory).mockReturnValue({
     ...controls,
     notice: "",
     pending: false,

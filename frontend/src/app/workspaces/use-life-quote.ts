@@ -10,8 +10,8 @@ import {
   evaluateLifeQuote,
   startLifeQuote,
   type LifeOutcome,
-  type LifeHistoryPage,
-  type LifeRevision,
+  type QuoteHistoryPage,
+  type QuoteRevision,
 } from "./life-quote-actions";
 
 export const lifeMessages: Record<LifeOutcome["status"], string> = {
@@ -118,8 +118,8 @@ export function useLifeQuote(workspace: string) {
 
   function revise(
     currentSession: string,
-    page: LifeHistoryPage,
-    revision: LifeRevision,
+    page: QuoteHistoryPage,
+    revision: QuoteRevision,
   ) {
     if (busy.current) return;
     setSession(currentSession);

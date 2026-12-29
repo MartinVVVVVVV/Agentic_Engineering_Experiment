@@ -1,16 +1,9 @@
 import asyncio
-import socket
 from collections.abc import Iterator
-from contextlib import contextmanager
-from threading import Thread
-from time import monotonic, sleep
 
 import httpx
 import pytest
-import uvicorn
 from pytest_bdd import scenarios, then, when
-
-from app.endowment_mock import create_mock
 
 scenarios("../features/endowment_http.feature")
 
@@ -23,33 +16,9 @@ INPUT = {
 }
 
 
-@contextmanager
-def run_mock(mode: str = "normal") -> Iterator[str]:
-    config = uvicorn.Config(
-        create_mock(TOKEN, mode),
-        log_config=None,
-        access_log=False,
-        timeout_graceful_shutdown=2,
-    )
-    server = uvicorn.Server(config)
-    with socket.socket() as listener:
-        listener.bind(("127.0.0.1", 0))
-        thread = Thread(target=server.run, kwargs={"sockets": [listener]}, daemon=True)
-        thread.start()
-        try:
-            start = monotonic()
-            while not server.started and thread.is_alive() and monotonic() - start < 5:
-                sleep(0.01)
-            assert server.started
-            yield f"http://127.0.0.1:{listener.getsockname()[1]}{PATH}"
-        finally:
-            server.should_exit = True
-            thread.join(timeout=5)
-
-
 @pytest.fixture(scope="module")
-def mock_url() -> Iterator[str]:
-    with run_mock() as url:
+def mock_url(endowment_http) -> Iterator[str]:
+    with endowment_http() as url:
         yield url
 
 
@@ -126,13 +95,13 @@ def check_non_priced(outcomes: list[httpx.Response]) -> None:
 
 
 @when("the workload calls each configured fault service", target_fixture="faults")
-def configured_faults() -> tuple[bool, httpx.Response, httpx.Response]:
-    with run_mock("delay") as url:
+def configured_faults(endowment_http) -> tuple[bool, httpx.Response, httpx.Response]:
+    with endowment_http("delay") as url:
         with pytest.raises((TimeoutError, httpx.TimeoutException)):
             post(url, INPUT)
-    with run_mock("malformed") as url:
+    with endowment_http("malformed") as url:
         malformed = post(url, INPUT)
-    with run_mock("unavailable") as url:
+    with endowment_http("unavailable") as url:
         failed = post(url, INPUT)
     return True, malformed, failed
 

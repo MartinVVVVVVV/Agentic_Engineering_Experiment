@@ -75,7 +75,9 @@ def get_owned(owner: str, workspace: UUID, session_id: UUID) -> ProductSession:
         return found
 
 
-def list_owned(owner: str, workspace: UUID, offset: int) -> list[ProductSession]:
+def list_owned(
+    owner: str, workspace: UUID, offset: int, product: str | None = None
+) -> list[ProductSession]:
     with (
         _connect() as conn,
         conn.cursor(row_factory=class_row(ProductSession)) as cursor,
@@ -88,7 +90,8 @@ def list_owned(owner: str, workspace: UUID, offset: int) -> list[ProductSession]
                  ON snapshot.workspace_id = session.workspace_id
                 AND snapshot.workspace_version = session.snapshot_version
                WHERE workspace.id = %s AND workspace.owner_adviser_id = %s
+                 AND (%s::text IS NULL OR session.product_id = %s)
                ORDER BY session.snapshot_version DESC, session.id DESC
                LIMIT 21 OFFSET %s""",
-            (workspace, owner, offset),
+            (workspace, owner, product, product, offset),
         ).fetchall()

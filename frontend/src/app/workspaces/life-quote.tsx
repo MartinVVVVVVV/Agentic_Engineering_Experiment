@@ -3,7 +3,7 @@
 import { useId } from "react";
 import type { LifeFacts, LifeQuestion } from "./life-answers";
 import type { LifeOutcome } from "./life-quote-actions";
-import { LifeQuoteHistory } from "./life-quote-history";
+import { ProductQuoteHistory } from "./product-quote-history";
 import { lifeMessages, useLifeQuote } from "./use-life-quote";
 
 export function LifeQuestionFields({
@@ -156,7 +156,7 @@ export function LifeQuote({ workspace }: { workspace: string }) {
         </button>
       )}
       {outcome?.status === "QUOTED" && <LifeQuoteOutcome outcome={outcome} />}
-      <LifeQuoteHistory
+      <ProductQuoteHistory
         workspace={workspace}
         activeSession={session}
         evaluationVersion={evaluationVersion}

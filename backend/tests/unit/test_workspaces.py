@@ -267,7 +267,12 @@ def test_revision_scope_pagination_and_edit_questions(
         assert (workspace_id, session_id, offset) == (workspace, product, 20)
         if owner != "first":
             raise repo.WorkspaceNotFound()
-        return {"current_snapshot_id": workspace, "revisions": [], "next_offset": None}
+        return {
+            "product_id": "SYN_TERM_LIFE",
+            "current_snapshot_id": workspace,
+            "revisions": [],
+            "next_offset": None,
+        }
 
     monkeypatch.setattr(quote_revisions, "history", history)
     monkeypatch.setattr(
