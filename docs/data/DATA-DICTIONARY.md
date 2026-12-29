@@ -62,3 +62,13 @@ Scaffold only; populate just in time during implementation stories that introduc
 | quote_revision.facts | Accepted synthetic engine inputs | Required JSON object | Protected synthetic facts | Adviser and Life engine | Keep out of diagnostic logs |
 | quote_revision.outcome | Typed source response with pricing provenance | Required JSON object, quote present only for QUOTED | Protected synthetic quote data | Life engine | Preserve exact source values through authorised reset |
 | quote_revision.created_at | Server insertion time | Required timestamp | Synthetic metadata | Quote platform | Orders the session history |
+
+## Preferred Life quotes
+
+| Entity.field | Meaning / type | Required / constraint | Classification | Source / owner | Retention or special handling (if applicable) |
+|---|---|---|---|---|---|
+| quote_preference.event_order | Database insertion order for selection history | Generated primary key | Synthetic metadata | Quote platform | Latest event is the only candidate for a current preference |
+| quote_preference.reference | Opaque handoff reference | Unique UUID | Protected synthetic reference | Quote platform | Return only while the preference is current and valid |
+| quote_preference.session_id, revision_id | Specific immutable revision in the same product session | Required composite foreign key | Protected synthetic references | Quote platform | Validate adviser scope on every operation |
+| quote_preference.actor_adviser_id, selected_at | Trusted actor and server-side selection time | Required | Protected synthetic audit metadata | Adviser session and database | Retain past immutable selections until authorised reset |
+| quote_preference.request_id, expected_preference | Idempotency key and the observed preceding selection version | UUID, unique request per session, nullable prior version | Protected synthetic metadata | Adviser workflow and quote platform | Reject stale or conflicting requests |

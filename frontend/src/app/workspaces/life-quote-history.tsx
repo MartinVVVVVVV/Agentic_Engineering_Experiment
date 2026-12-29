@@ -10,10 +10,16 @@ import { useLifeHistory } from "./use-life-history";
 
 export function LifeQuoteHistory({
   workspace,
+  activeSession,
+  evaluationVersion = 0,
+  quotePending = false,
   onRevise,
   renderOutcome: Outcome,
 }: {
   workspace: string;
+  activeSession?: string;
+  evaluationVersion?: number;
+  quotePending?: boolean;
   renderOutcome: ComponentType<{ outcome: LifeOutcome }>;
   onRevise: (
     session: string,
@@ -28,12 +34,16 @@ export function LifeQuoteHistory({
     page,
     pending,
     notice,
+    status,
+    preference,
+    selectPreferred,
     refreshSessions,
     nextSessions,
     select,
     refreshHistory,
     nextHistory,
-  } = useLifeHistory(workspace);
+  } = useLifeHistory(workspace, evaluationVersion);
+  const current = !quotePending && preference?.current;
 
   return (
     <section aria-labelledby={heading}>
@@ -41,7 +51,19 @@ export function LifeQuoteHistory({
       <button type="button" disabled={pending} onClick={refreshSessions}>
         {sessions ? "Refresh saved sessions" : "Find saved Life sessions"}
       </button>
-      <p role="status">{notice}</p>
+      <p ref={status} role="status" tabIndex={-1}>
+        {notice}
+      </p>
+      {activeSession && activeSession !== selected && (
+        <button
+          type="button"
+          disabled={pending || quotePending}
+          value={activeSession}
+          onClick={select}
+        >
+          Open current Life session
+        </button>
+      )}
       {sessions && sessions.sessions.length > 0 && (
         <ul>
           {sessions.sessions.map(({ id }, index) => (
@@ -50,7 +72,8 @@ export function LifeQuoteHistory({
                 type="button"
                 disabled={pending}
                 aria-pressed={selected === id}
-                onClick={() => select(id)}
+                value={id}
+                onClick={select}
               >
                 Open Life session {index + 1}
               </button>
@@ -68,31 +91,68 @@ export function LifeQuoteHistory({
           Refresh quote history
         </button>
       )}
+      {current ? (
+        <p>
+          Handoff reference <code>{current.reference}</code>
+        </p>
+      ) : !quotePending && preference?.version ? (
+        <p>
+          Choose a valid re-evaluated quote to make a handoff reference
+          available.
+        </p>
+      ) : null}
       {selected && page && (
         <ol>
-          {page.revisions.map((revision) => (
-            <li key={revision.id}>
-              <p>
-                <time dateTime={revision.created_at}>
-                  {revision.created_at}
-                </time>
-              </p>
-              {revision.snapshot_id !== page.current_snapshot_id && (
-                <p>Earlier confirmed facts</p>
-              )}
-              <Outcome outcome={revision.outcome} />
-              {revision.outcome.status === "QUOTED" &&
-                page.edit_questions.length > 0 && (
-                  <button
-                    type="button"
-                    disabled={pending}
-                    onClick={() => onRevise(selected, page, revision)}
-                  >
-                    Edit inputs for this quote
-                  </button>
-                )}
-            </li>
-          ))}
+          {page.revisions.map((revision) => {
+            const quote =
+              revision.outcome.status === "QUOTED"
+                ? revision.outcome.quote
+                : undefined;
+            const expired =
+              !!quote &&
+              !!preference &&
+              quote.valid_until_exclusive <= preference.valuation_date;
+            const currentFacts =
+              revision.snapshot_id === page.current_snapshot_id;
+            const preferred = current && current.revision_id === revision.id;
+            return (
+              <li key={revision.id}>
+                <p>
+                  <time dateTime={revision.created_at}>
+                    {revision.created_at}
+                  </time>
+                </p>
+                {!currentFacts && <p>Earlier confirmed facts</p>}
+                {expired && <p>Expired</p>}
+                {preferred && <p>Preferred quote</p>}
+                <Outcome outcome={revision.outcome} />
+                {preference &&
+                  quote &&
+                  !expired &&
+                  currentFacts &&
+                  !preferred && (
+                    <button
+                      type="button"
+                      disabled={pending || quotePending}
+                      value={revision.id}
+                      onClick={selectPreferred}
+                    >
+                      Select as preferred quote
+                    </button>
+                  )}
+                {revision.outcome.status === "QUOTED" &&
+                  page.edit_questions.length > 0 && (
+                    <button
+                      type="button"
+                      disabled={pending}
+                      onClick={() => onRevise(selected, page, revision)}
+                    >
+                      Edit inputs for this quote
+                    </button>
+                  )}
+              </li>
+            );
+          })}
         </ol>
       )}
       {selected && page?.next_offset != null && (

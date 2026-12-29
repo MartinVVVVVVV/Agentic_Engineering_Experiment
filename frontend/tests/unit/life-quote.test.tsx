@@ -2,7 +2,9 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, expect, test, vi } from "vitest";
 import { workspaceRequest } from "../../src/app/workspaces/api";
 import {
+  chooseLifePreference,
   evaluateLifeQuote,
+  readLifePreference,
   startLifeQuote,
 } from "../../src/app/workspaces/life-quote-actions";
 import {
@@ -179,6 +181,7 @@ test("renders a focusable status and native submission controls for pending ques
     pending: true,
     message: "Evaluating Life quote…",
     questionSet: 1,
+    evaluationVersion: 0,
     status: { current: null },
     answer: vi.fn(),
     start: vi.fn(),
@@ -202,6 +205,7 @@ test("renders an explicit retry button for a transient fault", () => {
     pending: false,
     message: "Life quoting is temporarily unavailable.",
     questionSet: 0,
+    evaluationVersion: 0,
     status: { current: null },
     answer: vi.fn(),
     start: vi.fn(),
@@ -243,4 +247,36 @@ test("can explicitly re-evaluate the same product answers against changed confir
   expect(collectLifeAnswers(questions.slice(0, 1), form, facts, true)).toEqual({
     facts,
   });
+});
+
+test("reads and writes a preference only through the owned session contract", async () => {
+  const preference = {
+    version: null,
+    current: null,
+    valuation_date: "2026-12-29",
+  };
+  request.mockResolvedValueOnce(Response.json(preference));
+  expect(await readLifePreference(id, session)).toEqual(preference);
+  expect(request).toHaveBeenCalledWith(
+    `/${id}/product-sessions/${session}/preference`,
+  );
+  request.mockResolvedValueOnce(new Response(null, { status: 409 }));
+  expect(await chooseLifePreference(id, session, session, null, id)).toEqual({
+    error: "changed",
+  });
+  expect(request).toHaveBeenLastCalledWith(
+    `/${id}/product-sessions/${session}/preference`,
+    {
+      method: "POST",
+      body: JSON.stringify({
+        revision_id: session,
+        expected_preference: null,
+        request_id: id,
+      }),
+    },
+  );
+  expect(
+    await chooseLifePreference(id, "foreign/path", session, null, id),
+  ).toEqual({ error: "unavailable" });
+  expect(request).toHaveBeenCalledTimes(2);
 });

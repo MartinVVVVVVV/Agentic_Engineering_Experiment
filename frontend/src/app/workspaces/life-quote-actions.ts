@@ -157,3 +157,62 @@ export async function readLifeHistory(
   );
   return result.ok ? result.json() : null;
 }
+
+export type LifePreference = {
+  version: string | null;
+  valuation_date: string;
+  current: {
+    reference: string;
+    revision_id: string;
+    actor_adviser_id: string;
+    selected_at: string;
+  } | null;
+};
+
+export async function readLifePreference(
+  workspace: string,
+  session: string,
+): Promise<LifePreference | null> {
+  if (
+    typeof workspace !== "string" ||
+    !isWorkspaceId(workspace) ||
+    typeof session !== "string" ||
+    !isWorkspaceId(session)
+  )
+    return null;
+  const result = await workspaceRequest(
+    `/${workspace}/product-sessions/${session}/preference`,
+  );
+  return result.ok ? result.json() : null;
+}
+
+export async function chooseLifePreference(
+  workspace: string,
+  session: string,
+  revision: string,
+  expected: string | null,
+  requestId: string,
+): Promise<LifePreference | { error: "changed" | "unavailable" }> {
+  if (
+    [workspace, session, revision, requestId].some(
+      (value) => typeof value !== "string" || !isWorkspaceId(value),
+    ) ||
+    (expected !== null &&
+      (typeof expected !== "string" || !isWorkspaceId(expected)))
+  )
+    return { error: "unavailable" };
+  const result = await workspaceRequest(
+    `/${workspace}/product-sessions/${session}/preference`,
+    {
+      method: "POST",
+      body: JSON.stringify({
+        revision_id: revision,
+        expected_preference: expected,
+        request_id: requestId,
+      }),
+    },
+  );
+  if (!result.ok)
+    return { error: result.status === 409 ? "changed" : "unavailable" };
+  return result.json();
+}

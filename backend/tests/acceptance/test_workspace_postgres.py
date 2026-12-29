@@ -43,6 +43,7 @@ def database_url() -> Iterator[str]:
                 "003_create_confirmed_customer_facts.sql",
                 "004_create_product_session.sql",
                 "005_create_quote_revision.sql",
+                "006_create_quote_preference.sql",
             ):
                 conn.execute((migrations / name).read_text())
         yield url
@@ -438,3 +439,129 @@ def test_owned_quote_revision_history_and_retry(
     assert resumed["revisions"][0]["outcome"] == second.json()
     assert resumed["revisions"][0]["facts"] == revised
     assert resumed["revisions"][0]["snapshot_id"] == changed["snapshot_id"]
+
+
+def test_preference_is_owned_idempotent_and_valid_only_for_current_confirmed_inputs(
+    sessions, release_directory, monkeypatch, database_url
+):
+    path, owner = workspace(sessions)
+    confirmation = f"{path}/fact-confirmations"
+    confirmed = request(
+        "POST", confirmation, owner, json={"mode": "prospect", "version": 1, "age": 35}
+    ).json()
+    collection = f"{path}/product-sessions"
+    product = request(
+        "POST", collection, owner, json={"product_id": "SYN_TERM_LIFE"}
+    ).json()
+    route = f"{collection}/{product['id']}"
+    fixture = json.loads(
+        (
+            Path(__file__).resolve().parents[1] / "fixtures/synthetic_life_pricing.json"
+        ).read_text()
+    )
+    monkeypatch.setenv("ADVISOR_LIFE_RELEASE_DIR", str(release_directory))
+    monkeypatch.setenv(
+        "ADVISOR_LIFE_RELEASE_MANIFEST_SHA256", fixture["manifest_sha256"]
+    )
+    monkeypatch.setenv("ADVISOR_LIFE_ENGINE_BUILD", "a" * 40)
+    today = date.fromisoformat(fixture["valuation_date"])
+    monkeypatch.setattr(life_api, "utc_valuation_date", lambda: today)
+
+    def evaluate(facts, snapshot=confirmed):
+        result = request(
+            "POST",
+            f"{route}/evaluate",
+            owner,
+            json={
+                "facts": facts,
+                "snapshot_id": snapshot["snapshot_id"],
+                "request_id": str(uuid4()),
+            },
+        )
+        assert result.status_code == 200
+        return request("GET", f"{route}/revisions", owner).json()["revisions"][0]["id"]
+
+    def select(revision, *, expected=None, attempt=None, adviser=owner):
+        return request(
+            "POST",
+            f"{route}/preference",
+            adviser,
+            json={
+                "revision_id": revision,
+                "expected_preference": expected,
+                "request_id": attempt or str(uuid4()),
+            },
+        )
+
+    def current():
+        response = request("GET", f"{route}/preference", owner)
+        assert response.status_code == 200
+        assert response.headers["cache-control"] == "no-store"
+        return response.json()
+
+    original = evaluate(fixture["defaults"])
+    incomplete = evaluate({})
+    foreign = key(sessions, "foreign")
+    assert request("GET", f"{route}/preference", foreign).status_code == 404
+    assert select(original, adviser=foreign).status_code == 404
+    assert select(str(uuid4())).status_code == 404
+    assert select(incomplete).status_code == 409
+    assert current()["current"] is None
+
+    attempt = str(uuid4())
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        retries = [executor.submit(select, original, attempt=attempt) for _ in range(2)]
+    selected, replay = (retry.result() for retry in retries)
+    assert selected.status_code == replay.status_code == 200
+    assert selected.json() == replay.json()
+    previous = current()
+    assert previous["current"]["revision_id"] == original
+    assert previous["current"]["actor_adviser_id"] == "owner"
+    assert previous["current"]["selected_at"]
+    assert previous["current"]["reference"]
+    assert select(incomplete, expected=previous["version"]).status_code == 409
+    assert current() == previous
+
+    newer = request(
+        "POST", confirmation, owner, json={"mode": "prospect", "version": 2, "age": 36}
+    ).json()
+    withheld = current()
+    assert withheld["version"] == previous["version"]
+    assert withheld["current"] is None
+    assert previous["current"]["reference"] not in json.dumps(withheld)
+    assert select(original, attempt=attempt).status_code == 409
+
+    revised = evaluate({**fixture["defaults"], "cover_amount": 2_000_000}, newer)
+    replacement = select(revised, expected=previous["version"])
+    assert replacement.status_code == 200
+    assert replacement.json()["current"]["revision_id"] == revised
+    assert (
+        replacement.json()["current"]["reference"] != previous["current"]["reference"]
+    )
+
+    # A change in confirmed product answers also withholds handoff in the same snapshot.
+    regenerated = evaluate(fixture["defaults"], newer)
+    assert current()["current"] is None
+    assert select(revised, expected=replacement.json()["version"]).status_code == 409
+    refreshed = select(regenerated, expected=replacement.json()["version"])
+    assert refreshed.status_code == 200
+    assert request("POST", "/api/v1/auth/logout", owner).status_code == 204
+    assert (
+        request("GET", f"{route}/preference", key(sessions)).json() == refreshed.json()
+    )
+
+    today = date.fromisoformat(fixture["valid_until_exclusive"])
+    live = request("GET", f"{route}/preference", key(sessions)).json()
+    assert live["current"] is None
+    expired = select(regenerated, expected=live["version"], adviser=key(sessions))
+    assert expired.status_code == 409
+    with psycopg.connect(database_url) as conn:
+        history = conn.execute(
+            "SELECT reference, actor_adviser_id FROM quote_preference "
+            "ORDER BY event_order"
+        ).fetchall()
+        assert [(str(reference), actor) for reference, actor in history] == [
+            (previous["current"]["reference"], "owner"),
+            (replacement.json()["current"]["reference"], "owner"),
+            (refreshed.json()["current"]["reference"], "owner"),
+        ]
