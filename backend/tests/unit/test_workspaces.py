@@ -239,3 +239,99 @@ def test_product_evaluation_checks_foreign_workspace_before_engine(
     assert response.status_code == 404
     assert response.json() == {"detail": "Workspace not found"}
     assert checked == [("second", workspace_id)]
+
+
+def test_revision_scope_pagination_and_edit_questions(
+    adviser_sessions, monkeypatch, release
+):
+    from datetime import date
+
+    from app import life_api, quote_revisions
+    from app import product_session_repository as sessions
+
+    workspace = UUID("1fc799ee-840f-4ffe-9e01-b4f0805b36f6")
+    product = UUID("7e357d75-870b-4acc-95e5-f364da947c56")
+    root = f"{PATH}/{workspace}/product-sessions"
+    monkeypatch.setattr(
+        repo, "get_owned", lambda owner, key: repo.Workspace(key, "draft", None, 2)
+    )
+    monkeypatch.setattr(
+        sessions,
+        "list_owned",
+        lambda *args: (
+            [sessions.ProductSession(product, workspace, "SYN_TERM_LIFE")] * 21
+        ),
+    )
+
+    def history(owner, workspace_id, session_id, offset):
+        assert (workspace_id, session_id, offset) == (workspace, product, 20)
+        if owner != "first":
+            raise repo.WorkspaceNotFound()
+        return {"current_snapshot_id": workspace, "revisions": [], "next_offset": None}
+
+    monkeypatch.setattr(quote_revisions, "history", history)
+    monkeypatch.setattr(
+        life_api,
+        "evaluation_context",
+        lambda: life_api.EvaluationContext(date(2026, 12, 24), release, "a" * 40),
+    )
+    owner, foreign = adviser_sessions
+    index = exchange("GET", root, session=owner)
+    assert index.json()["next_offset"] == 20
+    assert len(index.json()["sessions"]) == 20
+    path = f"{root}/{product}/revisions?offset=20"
+    found = exchange("GET", path, session=owner)
+    assert found.headers["cache-control"] == "no-store"
+    assert found.json()["current_snapshot_id"] == str(workspace)
+    assert {"age", "cover_amount", "term_years"} <= {
+        question["id"] for question in found.json()["edit_questions"]
+    }
+    assert exchange("GET", path, session=foreign).status_code == 404
+
+
+def test_revision_evaluation_requires_paired_context_and_rejects_stale_replay(
+    adviser_sessions, monkeypatch
+):
+    from app import product_session_repository as sessions
+    from app import quote_revisions
+
+    workspace = UUID("1fc799ee-840f-4ffe-9e01-b4f0805b36f6")
+    product = UUID("7e357d75-870b-4acc-95e5-f364da947c56")
+    monkeypatch.setattr(
+        repo, "get_owned", lambda owner, key: repo.Workspace(key, "draft", None, 2)
+    )
+    monkeypatch.setattr(
+        sessions,
+        "get_owned",
+        lambda *args: sessions.ProductSession(product, workspace, "SYN_TERM_LIFE"),
+    )
+
+    def evaluate(
+        owner, workspace_id, session_id, facts, snapshot, request, correlation
+    ):
+        assert (owner, workspace_id, session_id, facts, snapshot, request) == (
+            "first",
+            workspace,
+            product,
+            {"age": 35},
+            workspace,
+            product,
+        )
+        assert correlation
+        raise quote_revisions.EvaluationStale()
+
+    monkeypatch.setattr(quote_revisions, "evaluate", evaluate)
+    path = f"{PATH}/{workspace}/product-sessions/{product}/evaluate"
+    body = {"facts": {"age": 35}, "snapshot_id": str(workspace)}
+    assert (
+        exchange("POST", path, session=adviser_sessions[0], json=body).status_code
+        == 422
+    )
+    response = exchange(
+        "POST",
+        path,
+        session=adviser_sessions[0],
+        json={**body, "request_id": str(product)},
+    )
+    assert response.status_code == 409
+    assert response.headers["cache-control"] == "no-store"

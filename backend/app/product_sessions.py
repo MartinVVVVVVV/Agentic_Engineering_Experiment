@@ -6,15 +6,15 @@ from time import monotonic
 from typing import Annotated
 from uuid import UUID, uuid4
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response
-from pydantic import BaseModel, Field, ValidationError
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
+from pydantic import BaseModel, Field, ValidationError, model_validator
 from starlette.concurrency import run_in_threadpool
 
-from app import life_api
+from app import life_api, quote_revisions
 from app import product_session_repository as sessions
 from app import workspace_repository as workspaces
 from app.adviser_access import NO_STORE, require_same_origin
-from app.life_eligibility import Status
+from app.life_eligibility import Status, revision_questions
 from app.life_release import strict_json
 from app.workspaces import CurrentAdviser, _workspace_errors
 
@@ -29,6 +29,16 @@ class ProductRequest(BaseModel, strict=True, extra="forbid"):
 
 class EvaluationRequest(BaseModel, strict=True, extra="forbid"):
     facts: dict[str, object]
+    snapshot_id: Annotated[UUID, Field(strict=False)] | None = None
+    request_id: Annotated[UUID, Field(strict=False)] | None = None
+
+    @model_validator(mode="after")
+    def paired_context(self):
+        if (self.snapshot_id is None) != (self.request_id is None):
+            raise ValueError(
+                "Snapshot and request identifiers must be supplied together"
+            )
+        return self
 
 
 async def _body(request: Request) -> object:
@@ -87,6 +97,23 @@ async def start_session(
     return session
 
 
+@router.get("")
+def list_sessions(
+    workspace_id: UUID,
+    adviser: CurrentAdviser,
+    response: Response,
+    offset: Annotated[int, Query(ge=0, le=1_000_000)] = 0,
+) -> dict:
+    with _workspace_errors():
+        workspaces.get_owned(adviser.adviser_id, workspace_id)
+        items = sessions.list_owned(adviser.adviser_id, workspace_id, offset)
+    response.headers.update(NO_STORE)
+    return {
+        "sessions": items[:20],
+        "next_offset": offset + 20 if len(items) > 20 else None,
+    }
+
+
 @router.get("/{session_id}")
 def get_session(
     workspace_id: UUID, session_id: UUID, adviser: CurrentAdviser, response: Response
@@ -95,6 +122,31 @@ def get_session(
         session = sessions.get_owned(adviser.adviser_id, workspace_id, session_id)
     response.headers.update(NO_STORE)
     return session
+
+
+@router.get("/{session_id}/revisions")
+def get_history(
+    workspace_id: UUID,
+    session_id: UUID,
+    adviser: CurrentAdviser,
+    response: Response,
+    offset: Annotated[int, Query(ge=0, le=1_000_000)] = 0,
+) -> dict:
+    with _workspace_errors():
+        result = quote_revisions.history(
+            adviser.adviser_id, workspace_id, session_id, offset
+        )
+    context = life_api.evaluation_context()
+    result["edit_questions"] = (
+        [
+            life_api._public_question(question)
+            for question in revision_questions(context.release)
+        ]
+        if context.release is not None and context.provenance() is not None
+        else []
+    )
+    response.headers.update(NO_STORE)
+    return result
 
 
 @router.post(
@@ -121,17 +173,23 @@ async def evaluate_session(
             422, "Invalid product evaluation request", NO_STORE
         ) from None
 
-    # The snapshot anchors confirmed workspace context. The look-up age is an
-    # observation, so the engine still asks for an age at hypothetical inception.
     start = monotonic()
-    outcome = await life_api.evaluate_payload(
-        {
-            "schema_version": "1.0",
-            "product_id": session.product_id,
-            "facts": evaluation.facts,
-        },
-        correlation,
-    )
+    with _workspace_errors():
+        try:
+            outcome = await run_in_threadpool(
+                quote_revisions.evaluate,
+                adviser.adviser_id,
+                workspace_id,
+                session_id,
+                evaluation.facts,
+                evaluation.snapshot_id,
+                evaluation.request_id,
+                correlation,
+            )
+        except quote_revisions.EvaluationStale:
+            raise HTTPException(
+                409, "Quote context changed. Review before evaluating again.", NO_STORE
+            ) from None
     logger.info(
         "Product evaluation correlation=%s elapsed_ms=%.1f status=%s",
         correlation,

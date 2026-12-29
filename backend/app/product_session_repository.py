@@ -73,3 +73,22 @@ def get_owned(owner: str, workspace: UUID, session_id: UUID) -> ProductSession:
         if found is None:
             raise WorkspaceNotFound()
         return found
+
+
+def list_owned(owner: str, workspace: UUID, offset: int) -> list[ProductSession]:
+    with (
+        _connect() as conn,
+        conn.cursor(row_factory=class_row(ProductSession)) as cursor,
+    ):
+        return cursor.execute(
+            """SELECT session.id, snapshot.id AS snapshot_id, session.product_id
+               FROM quote_product_session AS session
+               JOIN quote_workspace AS workspace ON workspace.id = session.workspace_id
+               JOIN confirmed_fact_snapshot AS snapshot
+                 ON snapshot.workspace_id = session.workspace_id
+                AND snapshot.workspace_version = session.snapshot_version
+               WHERE workspace.id = %s AND workspace.owner_adviser_id = %s
+               ORDER BY session.snapshot_version DESC, session.id DESC
+               LIMIT 21 OFFSET %s""",
+            (workspace, owner, offset),
+        ).fetchall()

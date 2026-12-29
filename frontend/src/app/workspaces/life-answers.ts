@@ -19,6 +19,7 @@ export function collectLifeAnswers(
   questions: LifeQuestion[],
   form: FormData,
   facts: LifeFacts,
+  revalidate = false,
 ): { facts: LifeFacts } | { error: string } {
   const next = { ...facts };
   for (const { id, label, required, validation } of questions) {
@@ -47,6 +48,7 @@ export function collectLifeAnswers(
     });
   }
   if (
+    !revalidate &&
     Object.keys(next).length === Object.keys(facts).length &&
     Object.entries(next).every(
       ([id, answer]) => Object.hasOwn(facts, id) && facts[id] === answer,

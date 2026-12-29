@@ -113,6 +113,11 @@ def _question(field: str, release: Release) -> Question:
     return Question(field, release.questions[field], validation)
 
 
+def revision_questions(release: Release) -> tuple[Question, ...]:
+    """Return the effective product's existing question labels and constraints."""
+    return tuple(_question(field, release) for field in FIELDS)
+
+
 def _referrals(facts: dict, release: Release) -> tuple[str, ...]:
     reasons = []
     if facts["cover_amount"] > release.product.auto_cover_max:
