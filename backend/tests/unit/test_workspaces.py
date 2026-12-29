@@ -335,3 +335,67 @@ def test_revision_evaluation_requires_paired_context_and_rejects_stale_replay(
     )
     assert response.status_code == 409
     assert response.headers["cache-control"] == "no-store"
+
+
+def test_preference_routes_bind_scope_and_hide_stale_selection(
+    adviser_sessions, monkeypatch
+):
+    from datetime import date
+
+    from app import product_session_repository as sessions
+    from app import quote_preferences
+
+    workspace = UUID("1fc799ee-840f-4ffe-9e01-b4f0805b36f6")
+    session = UUID("7e357d75-870b-4acc-95e5-f364da947c56")
+    revision = UUID("4a82b4d2-6d9c-45f0-9958-b89a42a82923")
+    endpoint = f"{PATH}/{workspace}/product-sessions/{session}/preference"
+
+    def owned(owner, workspace_id, session_id):
+        assert (workspace_id, session_id) == (workspace, session)
+        if owner != "first":
+            raise repo.WorkspaceNotFound()
+        return sessions.ProductSession(session, workspace, "SYN_TERM_LIFE")
+
+    def read(owner, workspace_id, session_id):
+        owned(owner, workspace_id, session_id)
+        return quote_preferences._view(
+            {"request_id": revision}, False, date(2026, 12, 29)
+        )
+
+    def select(owner, workspace_id, session_id, candidate, attempt, expected):
+        assert owned(owner, workspace_id, session_id).id == session
+        assert (candidate, attempt, expected) == (revision, session, None)
+        raise quote_preferences.PreferenceConflict()
+
+    monkeypatch.setattr(sessions, "get_owned", owned)
+    monkeypatch.setattr(quote_preferences, "read", read)
+    monkeypatch.setattr(quote_preferences, "select", select)
+    first, foreign = adviser_sessions
+    assert exchange("GET", endpoint, session=foreign).status_code == 404
+    found = exchange("GET", endpoint, session=first)
+    assert found.status_code == 200
+    assert found.json() == {
+        "version": str(revision),
+        "current": None,
+        "valuation_date": "2026-12-29",
+    }
+    assert found.headers["cache-control"] == "no-store"
+    payload = {
+        "revision_id": str(revision),
+        "request_id": str(session),
+        "expected_preference": None,
+    }
+    denied = exchange(
+        "POST", endpoint, session=first, origin="https://other.test", json=payload
+    )
+    assert denied.status_code == 403
+    assert (
+        exchange(
+            "POST", endpoint, session=first, json={**payload, "actor": "second"}
+        ).status_code
+        == 422
+    )
+    stale = exchange("POST", endpoint, session=first, json=payload)
+    assert stale.status_code == 409
+    assert stale.headers["cache-control"] == "no-store"
+    assert str(revision) not in stale.text

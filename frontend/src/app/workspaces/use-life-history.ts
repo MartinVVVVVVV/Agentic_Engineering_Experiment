@@ -1,14 +1,34 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState, type MouseEvent } from "react";
 import {
+  chooseLifePreference,
   listLifeSessions,
+  readLifePreference,
+  type LifePreference,
   readLifeHistory,
   type LifeSessionPage,
   type LifeHistoryPage,
 } from "./life-quote-actions";
 
-export function useLifeHistory(workspace: string) {
+export function useLifeHistory(workspace: string, evaluationVersion: number) {
+  const status = useRef<HTMLParagraphElement>(null);
+  const selecting = useRef(false);
+  const attempt = useRef<{
+    session: string;
+    revision: string;
+    version: string | null;
+    id: string;
+  }>(undefined);
+  const [loaded, setLoaded] = useState<{
+    evaluationVersion: number;
+    preference: LifePreference;
+  }>();
+  const preference =
+    loaded?.evaluationVersion === evaluationVersion
+      ? loaded?.preference
+      : undefined;
+
   const [sessions, setSessions] = useState<LifeSessionPage>();
   const [selected, setSelected] = useState<string>();
   const [page, setPage] = useState<LifeHistoryPage>();
@@ -39,10 +59,19 @@ export function useLifeHistory(workspace: string) {
 
   async function loadHistory(session: string, offset = 0) {
     setSelected(session);
-    if (!offset) setPage(undefined);
+    if (!offset) {
+      setPage(undefined);
+      setLoaded(undefined);
+    }
     setPending(true);
     try {
-      const result = await readLifeHistory(workspace, session, offset);
+      const [result, preferred] = await Promise.all([
+        readLifeHistory(workspace, session, offset),
+        readLifePreference(workspace, session),
+      ]);
+      setLoaded(
+        preferred ? { evaluationVersion, preference: preferred } : undefined,
+      );
       if (!result) throw new Error();
       setPage((current) =>
         offset && current
@@ -64,18 +93,74 @@ export function useLifeHistory(workspace: string) {
     }
   }
 
+  async function selectPreferred(revision: string) {
+    if (!selected || !preference || pending || selecting.current) return;
+    selecting.current = true;
+    setPending(true);
+    try {
+      let request = attempt.current;
+      if (
+        !request ||
+        request.session !== selected ||
+        request.revision !== revision ||
+        request.version !== preference.version
+      ) {
+        request = {
+          session: selected,
+          revision,
+          version: preference.version,
+          id: crypto.randomUUID(),
+        };
+        attempt.current = request;
+      }
+      const result = await chooseLifePreference(
+        workspace,
+        selected,
+        revision,
+        request.version,
+        request.id,
+      );
+      if ("error" in result) {
+        if (result.error === "changed") {
+          attempt.current = undefined;
+          setLoaded(undefined);
+          setNotice(
+            "The quote or preference changed. Refresh quote history and review the latest results.",
+          );
+        } else {
+          setNotice("The preference could not be saved. Try again.");
+        }
+      } else {
+        attempt.current = undefined;
+        setLoaded({ evaluationVersion, preference: result });
+        setNotice("Preferred quote saved.");
+      }
+    } catch {
+      setNotice("The preference could not be saved. Try again.");
+    } finally {
+      selecting.current = false;
+      setPending(false);
+      status.current?.focus();
+    }
+  }
+
   return {
     sessions,
     selected,
     page,
     pending,
     notice,
+    status,
+    preference,
+    selectPreferred: (event: MouseEvent<HTMLButtonElement>) =>
+      void selectPreferred(event.currentTarget.value),
     refreshSessions: () => void loadSessions(),
     nextSessions: () => {
       if (sessions?.next_offset != null)
         void loadSessions(sessions.next_offset);
     },
-    select: (id: string) => void loadHistory(id),
+    select: (event: MouseEvent<HTMLButtonElement>) =>
+      void loadHistory(event.currentTarget.value),
     refreshHistory: () => {
       if (selected) void loadHistory(selected);
     },

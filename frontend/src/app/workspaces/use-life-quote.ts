@@ -43,6 +43,7 @@ export function useLifeQuote(workspace: string) {
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState("");
   const [questionSet, setQuestionSet] = useState(0);
+  const [evaluationVersion, setEvaluationVersion] = useState(0);
 
   function announce(value: string) {
     setMessage(value);
@@ -73,6 +74,7 @@ export function useLifeQuote(workspace: string) {
       }
       const requestId = retryId ?? crypto.randomUUID();
       lastRequest.current = requestId;
+      setEvaluationVersion((version) => version + 1);
       const result = await evaluateLifeQuote(
         workspace,
         currentSession,
@@ -141,6 +143,7 @@ export function useLifeQuote(workspace: string) {
     pending,
     message,
     questionSet,
+    evaluationVersion,
     status,
     answer,
     start: () => void run(),

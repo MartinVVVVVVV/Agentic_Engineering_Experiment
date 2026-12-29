@@ -120,6 +120,7 @@ export function LifeQuote({ workspace }: { workspace: string }) {
     pending,
     message,
     questionSet,
+    evaluationVersion,
     status,
     start,
     retry,
@@ -157,6 +158,9 @@ export function LifeQuote({ workspace }: { workspace: string }) {
       {outcome?.status === "QUOTED" && <LifeQuoteOutcome outcome={outcome} />}
       <LifeQuoteHistory
         workspace={workspace}
+        activeSession={session}
+        evaluationVersion={evaluationVersion}
+        quotePending={pending}
         onRevise={revise}
         renderOutcome={LifeQuoteOutcome}
       />

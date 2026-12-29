@@ -1,5 +1,6 @@
 """Authenticated product dispatch for adviser-owned quote workspaces."""
 
+from datetime import date, datetime
 from http import HTTPStatus
 from logging import getLogger
 from time import monotonic
@@ -10,7 +11,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from pydantic import BaseModel, Field, ValidationError, model_validator
 from starlette.concurrency import run_in_threadpool
 
-from app import life_api, quote_revisions
+from app import life_api, quote_preferences, quote_revisions
 from app import product_session_repository as sessions
 from app import workspace_repository as workspaces
 from app.adviser_access import NO_STORE, require_same_origin
@@ -39,6 +40,25 @@ class EvaluationRequest(BaseModel, strict=True, extra="forbid"):
                 "Snapshot and request identifiers must be supplied together"
             )
         return self
+
+
+class PreferenceRequest(BaseModel, extra="forbid"):
+    revision_id: UUID
+    request_id: UUID
+    expected_preference: UUID | None
+
+
+class HandoffView(BaseModel):
+    reference: UUID
+    revision_id: UUID
+    actor_adviser_id: str
+    selected_at: datetime
+
+
+class PreferenceView(BaseModel):
+    version: UUID | None
+    current: HandoffView | None
+    valuation_date: date
 
 
 async def _body(request: Request) -> object:
@@ -197,3 +217,56 @@ async def evaluate_session(
         outcome.status_code,
     )
     return outcome
+
+
+@router.get("/{session_id}/preference", response_model=PreferenceView)
+def read_preference(
+    workspace_id: UUID, session_id: UUID, adviser: CurrentAdviser, response: Response
+) -> dict:
+    with _workspace_errors():
+        preference = quote_preferences.read(
+            adviser.adviser_id, workspace_id, session_id
+        )
+    response.headers.update(NO_STORE)
+    return preference
+
+
+@router.post(
+    "/{session_id}/preference",
+    dependencies=[Depends(require_same_origin)],
+    response_model=PreferenceView,
+)
+async def select_preference(
+    workspace_id: UUID,
+    session_id: UUID,
+    request: Request,
+    adviser: CurrentAdviser,
+    response: Response,
+) -> dict:
+    with _workspace_errors():
+        await run_in_threadpool(
+            sessions.get_owned, adviser.adviser_id, workspace_id, session_id
+        )
+        body = await _body(request)
+        try:
+            attempt = PreferenceRequest.model_validate(body)
+        except ValidationError:
+            raise HTTPException(422, "Invalid preference request", NO_STORE) from None
+        try:
+            preference = await run_in_threadpool(
+                quote_preferences.select,
+                adviser.adviser_id,
+                workspace_id,
+                session_id,
+                attempt.revision_id,
+                attempt.request_id,
+                attempt.expected_preference,
+            )
+        except quote_preferences.PreferenceConflict:
+            raise HTTPException(
+                409,
+                "Quote or preference changed. Review the history and try again.",
+                NO_STORE,
+            ) from None
+    response.headers.update(NO_STORE)
+    return preference
