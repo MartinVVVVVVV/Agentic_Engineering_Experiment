@@ -3,15 +3,22 @@
 import { useRef, useState, type MouseEvent } from "react";
 import {
   chooseLifePreference,
-  listLifeSessions,
+  listProductSessions,
   readLifePreference,
   type LifePreference,
-  readLifeHistory,
-  type LifeSessionPage,
-  type LifeHistoryPage,
+  readProductHistory,
+  type ProductSessionPage,
+  type QuoteHistoryPage,
+  type ProductOutcome,
+  type ProductId,
 } from "./life-quote-actions";
 
-export function useLifeHistory(workspace: string, evaluationVersion: number) {
+export function useProductHistory<T extends ProductOutcome>(
+  workspace: string,
+  evaluationVersion: number,
+  product: ProductId,
+  name: string,
+) {
   const status = useRef<HTMLParagraphElement>(null);
   const selecting = useRef(false);
   const attempt = useRef<{
@@ -29,16 +36,16 @@ export function useLifeHistory(workspace: string, evaluationVersion: number) {
       ? loaded?.preference
       : undefined;
 
-  const [sessions, setSessions] = useState<LifeSessionPage>();
+  const [sessions, setSessions] = useState<ProductSessionPage>();
   const [selected, setSelected] = useState<string>();
-  const [page, setPage] = useState<LifeHistoryPage>();
+  const [page, setPage] = useState<QuoteHistoryPage<T>>();
   const [pending, setPending] = useState(false);
   const [notice, setNotice] = useState("");
 
   async function loadSessions(offset = 0) {
     setPending(true);
     try {
-      const result = await listLifeSessions(workspace, offset);
+      const result = await listProductSessions(workspace, offset, product);
       if (!result) throw new Error();
       setSessions((current) =>
         offset && current
@@ -47,11 +54,11 @@ export function useLifeHistory(workspace: string, evaluationVersion: number) {
       );
       setNotice(
         result.sessions.length
-          ? "Life sessions loaded."
-          : "No saved Life sessions.",
+          ? `${name} sessions loaded.`
+          : `No saved ${name} sessions.`,
       );
     } catch {
-      setNotice("Life sessions could not be loaded. Try again.");
+      setNotice(`${name} sessions could not be loaded. Try again.`);
     } finally {
       setPending(false);
     }
@@ -66,7 +73,7 @@ export function useLifeHistory(workspace: string, evaluationVersion: number) {
     setPending(true);
     try {
       const [result, preferred] = await Promise.all([
-        readLifeHistory(workspace, session, offset),
+        readProductHistory<T>(workspace, session, offset, product),
         readLifePreference(workspace, session),
       ]);
       setLoaded(

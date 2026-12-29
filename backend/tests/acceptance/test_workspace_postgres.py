@@ -565,3 +565,185 @@ def test_preference_is_owned_idempotent_and_valid_only_for_current_confirmed_inp
             (replacement.json()["current"]["reference"], "owner"),
             (refreshed.json()["current"]["reference"], "owner"),
         ]
+
+
+def test_endowment_journey_with_real_mock_preserves_life(
+    sessions, release_directory, monkeypatch, endowment_http
+):
+    path, owner = workspace(sessions)
+    snapshot = request(
+        "POST",
+        f"{path}/fact-confirmations",
+        owner,
+        json={"mode": "prospect", "version": 1, "age": 35},
+    ).json()["snapshot_id"]
+    collection = f"{path}/product-sessions"
+    fixture = json.loads(
+        (
+            Path(__file__).resolve().parents[1] / "fixtures/synthetic_life_pricing.json"
+        ).read_text()
+    )
+    today = date.fromisoformat(fixture["valuation_date"])
+    monkeypatch.setattr(life_api, "utc_valuation_date", lambda: today)
+    monkeypatch.setenv("ADVISOR_LIFE_RELEASE_DIR", str(release_directory))
+    monkeypatch.setenv(
+        "ADVISOR_LIFE_RELEASE_MANIFEST_SHA256", fixture["manifest_sha256"]
+    )
+    monkeypatch.setenv("ADVISOR_LIFE_ENGINE_BUILD", "a" * 40)
+    monkeypatch.setenv(
+        "ADVISOR_ENDOWMENT_SERVICE_TOKEN", "synthetic-endowment-fixture-only"
+    )
+
+    def product_route(product):
+        opened = request("POST", collection, owner, json={"product_id": product})
+        assert opened.status_code == 200
+        return f"{collection}/{opened.json()['id']}"
+
+    def evaluate(route, facts, request_id=None, adviser=owner):
+        return request(
+            "POST",
+            f"{route}/evaluate",
+            adviser,
+            json={
+                "facts": facts,
+                "snapshot_id": snapshot,
+                "request_id": request_id or str(uuid4()),
+            },
+        )
+
+    def history(route):
+        return request("GET", f"{route}/revisions", owner).json()["revisions"]
+
+    def prefer(route, revision):
+        return request(
+            "POST",
+            f"{route}/preference",
+            owner,
+            json={
+                "revision_id": revision,
+                "request_id": str(uuid4()),
+                "expected_preference": None,
+            },
+        )
+
+    life = product_route("SYN_TERM_LIFE")
+    priced_life = evaluate(life, fixture["defaults"])
+    assert priced_life.json()["quote"]["monthly_premium"] == "390.29"
+    life_history = history(life)
+    life_preference = prefer(life, life_history[0]["id"]).json()
+
+    endowment = product_route("SYN_ENDOWMENT")
+    assert endowment != life
+    for product, route in [("SYN_TERM_LIFE", life), ("SYN_ENDOWMENT", endowment)]:
+        scoped = request("GET", f"{collection}?product_id={product}", owner).json()[
+            "sessions"
+        ]
+        assert [item["id"] for item in scoped] == [route.rsplit("/", 1)[1]]
+
+    values = {"monthly_contribution": "1000.00", "term_years": 5}
+    outbound = []
+
+    def capture(payload, headers):
+        outbound.append((payload, {name for name in headers}))
+
+    with endowment_http(observe=capture) as url:
+        monkeypatch.setenv(
+            "ADVISOR_ENDOWMENT_API_ORIGIN", url.removesuffix("/v1/endowment/evaluate")
+        )
+        assert evaluate(endowment, values | {"confirmed_age": 80}).status_code == 422
+        assert (
+            evaluate(endowment, values, adviser=key(sessions, "foreign")).status_code
+            == 404
+        )
+        missing = evaluate(endowment, {})
+        assert [q["id"] for q in missing.json()["questions"]] == [
+            "monthly_contribution",
+            "term_years",
+        ]
+        attempt = str(uuid4())
+        priced = evaluate(endowment, values, attempt)
+        assert priced.status_code == 200
+        assert evaluate(endowment, values, attempt).json() == priced.json()
+        quote = priced.json()["quote"]
+        assert quote == {
+            "source_quote_id": "SYN-ENDOWMENT-001",
+            "currency": "ZAR",
+            **values,
+            "illustration": "60000.00",
+            "valid_until_exclusive": "2028-01-01",
+            "conditions": [
+                "SYNTHETIC_DEMONSTRATION_ONLY",
+                "ILLUSTRATION_NOT_GUARANTEED",
+            ],
+        }
+    assert [body["facts"] for body, _ in outbound] == [
+        {"confirmed_age": 35},
+        {"confirmed_age": 35, **values},
+    ]
+    assert all(
+        "cookie" not in headers and "x-adviser-scope" not in headers
+        for _, headers in outbound
+    )
+    endowment_history = history(endowment)
+    assert len(endowment_history) == 2
+    assert prefer(life, endowment_history[0]["id"]).status_code == 404
+    preferred = prefer(endowment, endowment_history[0]["id"])
+    assert preferred.status_code == 200
+    assert (
+        preferred.json()["current"]["reference"]
+        != life_preference["current"]["reference"]
+    )
+
+    other, _ = workspace(sessions)
+    unconfirmed = request(
+        "POST",
+        f"{other}/fact-confirmations",
+        owner,
+        json={
+            "mode": "prospect",
+            "version": 1,
+            "age": None,
+        },
+    ).json()["snapshot_id"]
+    other_product = request(
+        "POST",
+        f"{other}/product-sessions",
+        owner,
+        json={
+            "product_id": "SYN_ENDOWMENT",
+        },
+    ).json()["id"]
+    with endowment_http() as url:
+        monkeypatch.setenv(
+            "ADVISOR_ENDOWMENT_API_ORIGIN", url.removesuffix("/v1/endowment/evaluate")
+        )
+        missing_age = request(
+            "POST",
+            f"{other}/product-sessions/{other_product}/evaluate",
+            owner,
+            json={
+                "facts": values,
+                "snapshot_id": unconfirmed,
+                "request_id": str(uuid4()),
+            },
+        ).json()
+    assert missing_age["status"] == "INFORMATION_REQUIRED"
+    assert [q["id"] for q in missing_age["questions"]] == ["confirmed_age"]
+
+    for mode in ("delay", "malformed", "unavailable"):
+        with endowment_http(mode) as url:
+            monkeypatch.setenv(
+                "ADVISOR_ENDOWMENT_API_ORIGIN",
+                url.removesuffix("/v1/endowment/evaluate"),
+            )
+            failed = evaluate(endowment, values)
+            assert failed.status_code == 503
+            assert failed.json()["status"] == "TECHNICAL_ERROR"
+            assert "quote" not in failed.json()
+            assert failed.headers["x-correlation-id"]
+        assert history(endowment) == endowment_history
+        assert history(life) == life_history
+        assert request("GET", f"{life}/preference", owner).json() == life_preference
+
+    today = date(2028, 1, 1)
+    assert request("GET", f"{endowment}/preference", owner).json()["current"] is None

@@ -59,8 +59,8 @@ Scaffold only; populate just in time during implementation stories that introduc
 | quote_revision.id | Opaque revision UUID | Primary key | Synthetic reference | Quote platform | Keep until authorised reset |
 | quote_revision.session_id, workspace_id, snapshot_version | Owning session and immutable confirmed snapshot | Required composite foreign keys within the same workspace | Protected synthetic references | Quote platform and workspace store | Validate current snapshot on write and preserve historical references |
 | quote_revision.request_key | Explicit request UUID or legacy request fingerprint | Required, unique per session | Protected synthetic metadata | Quote platform | Validate the saved inputs and trusted context before replay |
-| quote_revision.facts | Accepted synthetic engine inputs | Required JSON object | Protected synthetic facts | Adviser and Life engine | Keep out of diagnostic logs |
-| quote_revision.outcome | Typed source response with pricing provenance | Required JSON object, quote present only for QUOTED | Protected synthetic quote data | Life engine | Preserve exact source values through authorised reset |
+| quote_revision.facts | Accepted synthetic engine inputs | Required JSON object | Protected synthetic facts | Adviser, owned confirmed snapshot and product contract | Keep out of diagnostic logs |
+| quote_revision.outcome | Typed source response with product provenance | Required JSON object, quote present only for QUOTED | Protected synthetic quote data | Life engine or Endowment mock | Preserve exact source values through authorised reset. Life pins its release and valuation context. Endowment records its source, schema version and source quote ID when priced |
 | quote_revision.created_at | Server insertion time | Required timestamp | Synthetic metadata | Quote platform | Orders the session history |
 
 ## Preferred Life quotes

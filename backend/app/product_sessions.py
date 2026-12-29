@@ -4,24 +4,29 @@ from datetime import date, datetime
 from http import HTTPStatus
 from logging import getLogger
 from time import monotonic
-from typing import Annotated
+from typing import Annotated, Literal
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from pydantic import BaseModel, Field, ValidationError, model_validator
 from starlette.concurrency import run_in_threadpool
+from starlette.responses import JSONResponse
 
-from app import life_api, quote_preferences, quote_revisions
+from app import endowment_api, life_api, quote_preferences, quote_revisions
 from app import product_session_repository as sessions
 from app import workspace_repository as workspaces
 from app.adviser_access import NO_STORE, require_same_origin
+from app.endowment_contract import PRODUCT as ENDOWMENT_PRODUCT
+from app.endowment_contract import AdviserInputs
+from app.endowment_contract import Outcome as EndowmentOutcome
 from app.life_eligibility import Status, revision_questions
 from app.life_release import strict_json
 from app.workspaces import CurrentAdviser, _workspace_errors
 
 logger = getLogger(__name__)
 router = APIRouter(prefix="/{workspace_id}/product-sessions", tags=["product sessions"])
-PRODUCT = "SYN_TERM_LIFE"
+LIFE_PRODUCT = "SYN_TERM_LIFE"
+SUPPORTED_PRODUCTS = {LIFE_PRODUCT, ENDOWMENT_PRODUCT}
 
 
 class ProductRequest(BaseModel, strict=True, extra="forbid"):
@@ -102,7 +107,7 @@ async def start_session(
         product = ProductRequest.model_validate(body).product_id
     except ValidationError:
         raise HTTPException(422, "Invalid product request", NO_STORE) from None
-    if product != PRODUCT:
+    if product not in SUPPORTED_PRODUCTS:
         return _unsupported(uuid4().hex)
     with _workspace_errors():
         try:
@@ -123,10 +128,13 @@ def list_sessions(
     adviser: CurrentAdviser,
     response: Response,
     offset: Annotated[int, Query(ge=0, le=1_000_000)] = 0,
+    product_id: Literal["SYN_TERM_LIFE", "SYN_ENDOWMENT"] | None = None,
 ) -> dict:
     with _workspace_errors():
         workspaces.get_owned(adviser.adviser_id, workspace_id)
-        items = sessions.list_owned(adviser.adviser_id, workspace_id, offset)
+        items = sessions.list_owned(
+            adviser.adviser_id, workspace_id, offset, product_id
+        )
     response.headers.update(NO_STORE)
     return {
         "sessions": items[:20],
@@ -156,23 +164,83 @@ def get_history(
         result = quote_revisions.history(
             adviser.adviser_id, workspace_id, session_id, offset
         )
-    context = life_api.evaluation_context()
+    context = (
+        life_api.evaluation_context() if result["product_id"] == LIFE_PRODUCT else None
+    )
     result["edit_questions"] = (
         [
             life_api._public_question(question)
             for question in revision_questions(context.release)
         ]
-        if context.release is not None and context.provenance() is not None
+        if context and context.release is not None and context.provenance() is not None
         else []
     )
     response.headers.update(NO_STORE)
     return result
 
 
+async def _evaluate_endowment(
+    adviser_id: str,
+    workspace: UUID,
+    session_id: UUID,
+    evaluation: EvaluationRequest,
+    correlation: str,
+) -> Response:
+    if evaluation.snapshot_id is None or evaluation.request_id is None:
+        raise HTTPException(
+            422, "Endowment requires a snapshot and request ID", NO_STORE
+        )
+    try:
+        answers = AdviserInputs.model_validate(evaluation.facts).model_dump(
+            exclude_none=True
+        )
+    except ValidationError:
+        return life_api._error(
+            HTTPStatus.UNPROCESSABLE_CONTENT,
+            Status.INVALID_REQUEST,
+            "INVALID_ENDOWMENT_INPUT",
+            correlation,
+        )
+
+    attempt = await run_in_threadpool(
+        quote_revisions.prepare_endowment,
+        adviser_id,
+        workspace,
+        session_id,
+        evaluation.snapshot_id,
+        evaluation.request_id,
+        answers,
+    )
+    outcome = attempt.replay
+    status = HTTPStatus.OK
+    if outcome is None:
+        result = await endowment_api.evaluate(attempt.facts, correlation)
+        outcome = result.model_dump(mode="json", exclude_none=True)
+        if result.status == "TECHNICAL_ERROR":
+            status = HTTPStatus.SERVICE_UNAVAILABLE
+        elif result.status == "INVALID_REQUEST":
+            status = HTTPStatus.UNPROCESSABLE_CONTENT
+        else:
+            outcome = await run_in_threadpool(
+                quote_revisions.save_endowment,
+                adviser_id,
+                workspace,
+                session_id,
+                evaluation.request_id,
+                attempt,
+                outcome,
+            )
+    return JSONResponse(
+        outcome,
+        status_code=status,
+        headers={**NO_STORE, "X-Correlation-ID": correlation},
+    )
+
+
 @router.post(
     "/{session_id}/evaluate",
     dependencies=[Depends(require_same_origin)],
-    response_model=life_api.EvaluationView,
+    response_model=life_api.EvaluationView | EndowmentOutcome,
 )
 async def evaluate_session(
     workspace_id: UUID, session_id: UUID, request: Request, adviser: CurrentAdviser
@@ -183,7 +251,7 @@ async def evaluate_session(
             sessions.get_owned, adviser.adviser_id, workspace_id, session_id
         )
     correlation = uuid4().hex
-    if session.product_id != PRODUCT:
+    if session.product_id not in SUPPORTED_PRODUCTS:
         return _unsupported(correlation)
     body = await _body(request)
     try:
@@ -196,16 +264,25 @@ async def evaluate_session(
     start = monotonic()
     with _workspace_errors():
         try:
-            outcome = await run_in_threadpool(
-                quote_revisions.evaluate,
-                adviser.adviser_id,
-                workspace_id,
-                session_id,
-                evaluation.facts,
-                evaluation.snapshot_id,
-                evaluation.request_id,
-                correlation,
-            )
+            if session.product_id == ENDOWMENT_PRODUCT:
+                outcome = await _evaluate_endowment(
+                    adviser.adviser_id,
+                    workspace_id,
+                    session_id,
+                    evaluation,
+                    correlation,
+                )
+            else:
+                outcome = await run_in_threadpool(
+                    quote_revisions.evaluate,
+                    adviser.adviser_id,
+                    workspace_id,
+                    session_id,
+                    evaluation.facts,
+                    evaluation.snapshot_id,
+                    evaluation.request_id,
+                    correlation,
+                )
         except quote_revisions.EvaluationStale:
             raise HTTPException(
                 409, "Quote context changed. Review before evaluating again.", NO_STORE

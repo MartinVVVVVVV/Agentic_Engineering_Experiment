@@ -51,6 +51,7 @@ test("provides native reopen and save controls with an announced draft status", 
   expect(html).toContain("Save draft");
   expect(html).toContain("Existing customer");
   expect(html).toContain("Prospect");
+  expect(html).toContain("Endowment quote");
   expect(html).toContain('type="radio"');
   expect(html).toContain('href="/workspaces?offset=20"');
 });

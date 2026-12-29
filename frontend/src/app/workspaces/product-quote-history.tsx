@@ -2,14 +2,17 @@
 
 import { useId, type ComponentType } from "react";
 import type {
-  LifeHistoryPage,
-  LifeRevision,
+  QuoteHistoryPage,
+  QuoteRevision,
+  ProductOutcome,
   LifeOutcome,
+  ProductId,
 } from "./life-quote-actions";
-import { useLifeHistory } from "./use-life-history";
+import { useProductHistory } from "./use-product-history";
 
-export function LifeQuoteHistory({
+export function ProductQuoteHistory<T extends ProductOutcome = LifeOutcome>({
   workspace,
+  product = "SYN_TERM_LIFE",
   activeSession,
   evaluationVersion = 0,
   quotePending = false,
@@ -17,17 +20,19 @@ export function LifeQuoteHistory({
   renderOutcome: Outcome,
 }: {
   workspace: string;
+  product?: ProductId;
   activeSession?: string;
   evaluationVersion?: number;
   quotePending?: boolean;
-  renderOutcome: ComponentType<{ outcome: LifeOutcome }>;
+  renderOutcome: ComponentType<{ outcome: T }>;
   onRevise: (
     session: string,
-    page: LifeHistoryPage,
-    revision: LifeRevision,
+    page: QuoteHistoryPage<T>,
+    revision: QuoteRevision<T>,
   ) => void;
 }) {
   const heading = useId();
+  const name = product === "SYN_TERM_LIFE" ? "Life" : "Endowment";
   const {
     sessions,
     selected,
@@ -42,14 +47,14 @@ export function LifeQuoteHistory({
     select,
     refreshHistory,
     nextHistory,
-  } = useLifeHistory(workspace, evaluationVersion);
+  } = useProductHistory<T>(workspace, evaluationVersion, product, name);
   const current = !quotePending && preference?.current;
 
   return (
     <section aria-labelledby={heading}>
-      <h4 id={heading}>Life quote history</h4>
+      <h4 id={heading}>{name} quote history</h4>
       <button type="button" disabled={pending} onClick={refreshSessions}>
-        {sessions ? "Refresh saved sessions" : "Find saved Life sessions"}
+        {sessions ? "Refresh saved sessions" : `Find saved ${name} sessions`}
       </button>
       <p ref={status} role="status" tabIndex={-1}>
         {notice}
@@ -61,7 +66,7 @@ export function LifeQuoteHistory({
           value={activeSession}
           onClick={select}
         >
-          Open current Life session
+          Open current {name} session
         </button>
       )}
       {sessions && sessions.sessions.length > 0 && (
@@ -75,7 +80,7 @@ export function LifeQuoteHistory({
                 value={id}
                 onClick={select}
               >
-                Open Life session {index + 1}
+                Open {name} session {index + 1}
               </button>
             </li>
           ))}
@@ -141,7 +146,8 @@ export function LifeQuoteHistory({
                     </button>
                   )}
                 {revision.outcome.status === "QUOTED" &&
-                  page.edit_questions.length > 0 && (
+                  (product === "SYN_ENDOWMENT" ||
+                    page.edit_questions.length > 0) && (
                     <button
                       type="button"
                       disabled={pending}
