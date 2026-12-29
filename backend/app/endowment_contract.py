@@ -3,7 +3,7 @@
 from datetime import date
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, PrivateAttr, model_validator
 
 PRODUCT = "SYN_ENDOWMENT"
 Money = Annotated[str, Field(pattern=r"^(0|[1-9][0-9]{0,8})\.[0-9]{2}$")]
@@ -45,6 +45,7 @@ class Question(BaseModel, frozen=True, extra="forbid", strict=True):
 
 
 class Outcome(BaseModel, extra="forbid", strict=True):
+    _failure_code: str | None = PrivateAttr(default=None)
     schema_version: Literal["1.0"] = "1.0"
     synthetic_only: Literal[True] = True
     status: Literal[

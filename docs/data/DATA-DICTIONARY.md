@@ -72,3 +72,13 @@ Scaffold only; populate just in time during implementation stories that introduc
 | quote_preference.session_id, revision_id | Specific immutable revision in the same product session | Required composite foreign key | Protected synthetic references | Quote platform | Validate adviser scope on every operation |
 | quote_preference.actor_adviser_id, selected_at | Trusted actor and server-side selection time | Required | Protected synthetic audit metadata | Adviser session and database | Retain past immutable selections until authorised reset |
 | quote_preference.request_id, expected_preference | Idempotency key and the observed preceding selection version | UUID, unique request per session, nullable prior version | Protected synthetic metadata | Adviser workflow and quote platform | Reject stale or conflicting requests |
+
+## Processing recovery
+
+| Entity.field | Meaning / type | Required / constraint | Classification | Source / owner | Retention or special handling (if applicable) |
+|---|---|---|---|---|---|
+| processing_exception.correlation_id, workspace_id, session_id | Opaque failure and scope references | Unique correlation, session optional and workspace-bound | Protected synthetic references | Owned workspace operation | Authorised recovery reads only |
+| processing_exception.operation, safe_code, created_at | Operation and classified technical evidence | Required | Safe diagnostic values in a protected record | Application and adapters | Retained to authorised experiment reset |
+| processing_exception.state, attempts, retry_started_at | Recovery state and one durable retry claim | At most one retry | Protected operational metadata | Recovery service | Authorised operator commands |
+| processing_exception.replay | Required inputs and trusted context for an eligible retry | Optional JSON | Protected synthetic facts | Initiating operation | Never in diagnostics or operator API output, cleared on resolution |
+| processing_exception_event | Actor, action, time and optional linked revision or fact snapshot | Append-only | Protected audit evidence | Recovery service | Retained to authorised experiment reset |
