@@ -106,6 +106,7 @@ class CustomerResult:
     correlation_id: UUID
     facts: CustomerFacts | None = None
     freshness: Literal["MISSING", "FRESH", "STALE"] | None = None
+    failure_code: str | None = None
 
 
 ERROR_STATUS = {
@@ -123,7 +124,9 @@ def _failure(correlation: UUID, reason: str) -> CustomerResult:
     logger.warning(
         "Customer lookup failed correlation=%s reason=%s", correlation, reason
     )
-    return CustomerResult(CustomerStatus.TECHNICAL_FAILURE, correlation)
+    return CustomerResult(
+        CustomerStatus.TECHNICAL_FAILURE, correlation, failure_code=reason
+    )
 
 
 class CustomerAdapter:
@@ -176,8 +179,10 @@ class CustomerAdapter:
                     return CustomerResult(
                         ERROR_STATUS[response.status_code], correlation
                     )
+                if response.status_code in {502, 503, 504}:
+                    return _failure(correlation, "CUSTOMER_TEMPORARY_OUTAGE")
                 if response.status_code != 200:
-                    return _failure(correlation, "CUSTOMER_UPSTREAM_FAILURE")
+                    return _failure(correlation, "CUSTOMER_INVALID_RESPONSE")
                 media_type = (
                     response.headers.get("content-type", "")
                     .partition(";")[0]
@@ -199,8 +204,10 @@ class CustomerAdapter:
                 facts = CustomerFacts.model_validate_json(body)
         except (TimeoutError, httpx.TimeoutException):
             return _failure(correlation, "CUSTOMER_TIMEOUT")
+        except httpx.NetworkError:
+            return _failure(correlation, "CUSTOMER_TEMPORARY_OUTAGE")
         except httpx.HTTPError:
-            return _failure(correlation, "CUSTOMER_UPSTREAM_FAILURE")
+            return _failure(correlation, "CUSTOMER_INVALID_RESPONSE")
         except (ValueError, RecursionError):
             return _failure(correlation, "CUSTOMER_INVALID_RESPONSE")
 

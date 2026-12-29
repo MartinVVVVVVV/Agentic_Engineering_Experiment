@@ -2,6 +2,7 @@
 
 from datetime import date, datetime
 from http import HTTPStatus
+from json import loads
 from logging import getLogger
 from time import monotonic
 from typing import Annotated, Literal
@@ -12,7 +13,13 @@ from pydantic import BaseModel, Field, ValidationError, model_validator
 from starlette.concurrency import run_in_threadpool
 from starlette.responses import JSONResponse
 
-from app import endowment_api, life_api, quote_preferences, quote_revisions
+from app import (
+    endowment_api,
+    life_api,
+    quote_preferences,
+    quote_revisions,
+    recovery_store,
+)
 from app import product_session_repository as sessions
 from app import workspace_repository as workspaces
 from app.adviser_access import NO_STORE, require_same_origin
@@ -21,6 +28,7 @@ from app.endowment_contract import AdviserInputs
 from app.endowment_contract import Outcome as EndowmentOutcome
 from app.life_eligibility import Status, revision_questions
 from app.life_release import strict_json
+from app.recovery_context import upstream_context
 from app.workspaces import CurrentAdviser, _workspace_errors
 
 logger = getLogger(__name__)
@@ -185,6 +193,7 @@ async def _evaluate_endowment(
     session_id: UUID,
     evaluation: EvaluationRequest,
     correlation: str,
+    workspace_version: int,
 ) -> Response:
     if evaluation.snapshot_id is None or evaluation.request_id is None:
         raise HTTPException(
@@ -214,10 +223,37 @@ async def _evaluate_endowment(
     outcome = attempt.replay
     status = HTTPStatus.OK
     if outcome is None:
-        result = await endowment_api.evaluate(attempt.facts, correlation)
+        context = upstream_context("ENDOWMENT", life_api.utc_valuation_date())
+        try:
+            result = await endowment_api.evaluate(attempt.facts, correlation)
+        except Exception:
+            result = EndowmentOutcome(status="TECHNICAL_ERROR")
         outcome = result.model_dump(mode="json", exclude_none=True)
         if result.status == "TECHNICAL_ERROR":
             status = HTTPStatus.SERVICE_UNAVAILABLE
+            code = result._failure_code or "ENDOWMENT_UNEXPECTED"
+            replay = None
+            if code in {"ENDOWMENT_TIMEOUT", "ENDOWMENT_TEMPORARY_OUTAGE"}:
+                replay = {
+                    "workspace_version": workspace_version,
+                    "snapshot_id": str(evaluation.snapshot_id),
+                    "request_id": str(evaluation.request_id),
+                    "answers": answers,
+                    "last_revision": str(attempt.last_revision)
+                    if attempt.last_revision
+                    else None,
+                    "context": context,
+                }
+            await run_in_threadpool(
+                recovery_store.record,
+                adviser_id,
+                workspace,
+                UUID(correlation),
+                "endowment",
+                code,
+                session=session_id,
+                replay=replay,
+            )
         elif result.status == "INVALID_REQUEST":
             status = HTTPStatus.UNPROCESSABLE_CONTENT
         else:
@@ -246,7 +282,9 @@ async def evaluate_session(
     workspace_id: UUID, session_id: UUID, request: Request, adviser: CurrentAdviser
 ) -> Response:
     with _workspace_errors():
-        await run_in_threadpool(workspaces.get_owned, adviser.adviser_id, workspace_id)
+        workspace = await run_in_threadpool(
+            workspaces.get_owned, adviser.adviser_id, workspace_id
+        )
         session = await run_in_threadpool(
             sessions.get_owned, adviser.adviser_id, workspace_id, session_id
         )
@@ -271,6 +309,7 @@ async def evaluate_session(
                     session_id,
                     evaluation,
                     correlation,
+                    workspace.version,
                 )
             else:
                 outcome = await run_in_threadpool(
@@ -283,6 +322,16 @@ async def evaluate_session(
                     evaluation.request_id,
                     correlation,
                 )
+                if outcome.status_code >= 500:
+                    await run_in_threadpool(
+                        recovery_store.record,
+                        adviser.adviser_id,
+                        workspace_id,
+                        UUID(correlation),
+                        "life",
+                        loads(outcome.body)["reason_codes"][0],
+                        session=session_id,
+                    )
         except quote_revisions.EvaluationStale:
             raise HTTPException(
                 409, "Quote context changed. Review before evaluating again.", NO_STORE

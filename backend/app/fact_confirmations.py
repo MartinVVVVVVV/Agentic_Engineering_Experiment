@@ -2,7 +2,6 @@
 
 from datetime import timedelta
 from http import HTTPStatus
-from logging import getLogger
 from typing import Annotated, Literal
 from uuid import UUID, uuid4
 
@@ -10,6 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import AwareDatetime, BaseModel, Field, ValidationError
 from starlette.concurrency import run_in_threadpool
 
+from app import recovery_store
 from app import workspace_repository as repo
 from app.adviser_access import NO_STORE, require_same_origin
 from app.customer_api import (
@@ -18,12 +18,13 @@ from app.customer_api import (
     CustomerStatus,
     SourceCode,
     normalized_reference,
+    utc_now,
 )
 from app.life_release import strict_json
+from app.recovery_context import upstream_context
 from app.workspaces import CurrentAdviser, _workspace_errors
 
 router = APIRouter()
-logger = getLogger(__name__)
 Age = Annotated[int, Field(ge=0, le=120)]
 
 
@@ -61,7 +62,12 @@ async def _read_json(request: Request) -> bytes:
 
 
 async def _lookup(
-    reference: str, owner: str, workspace_id: UUID, operation: str
+    reference: str,
+    owner: str,
+    workspace_id: UUID,
+    operation: str,
+    version: int,
+    confirmation: Confirmation | None = None,
 ) -> Observation:
     try:
         reference = normalized_reference(reference)
@@ -69,26 +75,46 @@ async def _lookup(
         raise HTTPException(
             422, "Enter a valid synthetic customer reference", NO_STORE
         ) from None
+    context = upstream_context("CUSTOMER", utc_now().date())
     try:
         adapter = CustomerAdapter.from_environment()
     except ValueError:
-        result = CustomerResult(CustomerStatus.TECHNICAL_FAILURE, uuid4())
+        result = CustomerResult(
+            CustomerStatus.TECHNICAL_FAILURE,
+            uuid4(),
+            failure_code="CUSTOMER_CONFIGURATION",
+        )
     else:
-        result = await adapter.lookup(reference, owner)
+        try:
+            result = await adapter.lookup(reference, owner)
+        except Exception:
+            result = CustomerResult(
+                CustomerStatus.TECHNICAL_FAILURE,
+                uuid4(),
+                failure_code="CUSTOMER_UNEXPECTED",
+            )
 
     if result.status is CustomerStatus.TECHNICAL_FAILURE:
-        try:
-            await run_in_threadpool(
-                repo.record_customer_exception,
-                owner,
-                workspace_id,
-                operation,
-                result.correlation_id,
-            )
-        except (repo.WorkspaceUnavailable, repo.WorkspaceNotFound):
-            logger.warning(
-                "Customer exception unavailable correlation=%s", result.correlation_id
-            )
+        code = result.failure_code or "CUSTOMER_UNEXPECTED"
+        replay = None
+        if code in {"CUSTOMER_TIMEOUT", "CUSTOMER_TEMPORARY_OUTAGE"}:
+            replay = {
+                "workspace_version": version,
+                "reference": reference,
+                "context": context,
+                "confirmation": confirmation.model_dump(mode="json")
+                if confirmation
+                else None,
+            }
+        await run_in_threadpool(
+            recovery_store.record,
+            owner,
+            workspace_id,
+            result.correlation_id,
+            operation,
+            code,
+            replay=replay,
+        )
         raise HTTPException(
             503,
             "Customer service unavailable. Retry this lookup.",
@@ -120,10 +146,16 @@ async def lookup_customer(
     except ValidationError:
         raise HTTPException(422, "Invalid fact request", NO_STORE) from None
     with _workspace_errors():
-        await run_in_threadpool(repo.get_owned, adviser.adviser_id, workspace_id)
+        workspace = await run_in_threadpool(
+            repo.get_owned, adviser.adviser_id, workspace_id
+        )
     response.headers.update(NO_STORE)
     return await _lookup(
-        lookup.reference, adviser.adviser_id, workspace_id, "customer_lookup"
+        lookup.reference,
+        adviser.adviser_id,
+        workspace_id,
+        "customer_lookup",
+        workspace.version,
     )
 
 
@@ -158,7 +190,14 @@ async def confirm_facts(
             raise HTTPException(
                 422, "Look up the customer before confirming facts", NO_STORE
             )
-        latest = await _lookup(reference, owner, workspace_id, "customer_confirmation")
+        latest = await _lookup(
+            reference,
+            owner,
+            workspace_id,
+            "customer_confirmation",
+            workspace.version,
+            confirmation,
+        )
         if shown != latest:
             raise HTTPException(
                 409, "Source facts changed. Look up the customer again.", NO_STORE

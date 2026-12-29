@@ -8,7 +8,7 @@ from datetime import datetime
 from uuid import UUID, uuid4
 
 import psycopg
-from psycopg.rows import class_row
+from psycopg.rows import class_row, dict_row
 
 
 @dataclass(frozen=True)
@@ -111,6 +111,8 @@ def confirm_owned(
     source_version: str | None,
     observed_at: datetime | None,
     freshness: str | None,
+    *,
+    recovery_case: UUID | None = None,
 ) -> UUID:
     with _connect() as conn:
         row = conn.execute(
@@ -148,19 +150,12 @@ def confirm_owned(
                 freshness,
             ),
         )
+        if recovery_case is not None:
+            from app import recovery_store
+
+            with conn.cursor(row_factory=dict_row) as cursor:
+                recovery_store.require_claimed(cursor, workspace_id, recovery_case)
+                recovery_store.finish_linked(
+                    cursor, recovery_case, owner, snapshot=snapshot
+                )
         return snapshot
-
-
-def record_customer_exception(
-    owner: str, workspace_id: UUID, operation: str, correlation: UUID
-) -> None:
-    with _connect() as conn:
-        result = conn.execute(
-            """INSERT INTO customer_processing_exception
-               (correlation_id, workspace_id, operation, attempt, safe_code)
-               SELECT %s, id, %s, 1, 'CUSTOMER_UNAVAILABLE' FROM quote_workspace
-               WHERE id = %s AND owner_adviser_id = %s""",
-            (correlation, operation, workspace_id, owner),
-        )
-        if result.rowcount != 1:
-            raise WorkspaceNotFound()

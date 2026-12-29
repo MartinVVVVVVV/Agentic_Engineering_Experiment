@@ -404,3 +404,59 @@ def test_preference_routes_bind_scope_and_hide_stale_selection(
     assert stale.status_code == 409
     assert stale.headers["cache-control"] == "no-store"
     assert str(revision) not in stale.text
+
+
+def test_recovery_requires_an_explicit_operator_grant(adviser_sessions, monkeypatch):
+    monkeypatch.delenv("ADVISOR_RECOVERY_OPERATORS", raising=False)
+    response = exchange(
+        "GET",
+        f"{PATH}/1fc799ee-840f-4ffe-9e01-b4f0805b36f6/processing-exceptions",
+        session=adviser_sessions[0],
+    )
+    assert response.status_code == 403
+    assert response.json() == {"detail": "Recovery operation denied"}
+
+
+def test_customer_failure_with_store_unavailable_preserves_safe_result(
+    adviser_sessions, monkeypatch, caplog
+):
+    from app import recovery_store
+    from app.customer_api import CustomerAdapter, CustomerResult, CustomerStatus
+
+    workspace_id = UUID("1fc799ee-840f-4ffe-9e01-b4f0805b36f6")
+    reference = "4a82b4d2-6d9c-45f0-9958-b89a42a82923"
+    correlation = UUID("c87f9019-d45b-4713-b82a-fc335d46c04c")
+    monkeypatch.setattr(
+        repo, "get_owned", lambda owner, key: repo.Workspace(key, "draft", None, 1)
+    )
+
+    async def timeout(self, requested_reference, owner):
+        assert (requested_reference, owner) == (reference, "first")
+        return CustomerResult(
+            CustomerStatus.TECHNICAL_FAILURE,
+            correlation,
+            failure_code="CUSTOMER_TIMEOUT",
+        )
+
+    def unavailable():
+        raise repo.WorkspaceUnavailable()
+
+    monkeypatch.setattr(
+        CustomerAdapter, "from_environment", lambda: object.__new__(CustomerAdapter)
+    )
+    monkeypatch.setattr(CustomerAdapter, "lookup", timeout)
+    monkeypatch.setattr(recovery_store, "_connect", unavailable)
+    response = exchange(
+        "POST",
+        f"{PATH}/{workspace_id}/customer-lookup",
+        session=adviser_sessions[0],
+        json={"reference": reference},
+    )
+    assert response.status_code == 503
+    assert response.headers["x-correlation-id"] == str(correlation)
+    assert response.json() == {
+        "detail": "Customer service unavailable. Retry this lookup."
+    }
+    assert str(correlation) in caplog.text
+    assert "Recovery evidence unavailable" in caplog.text
+    assert reference not in response.text + caplog.text

@@ -21,7 +21,9 @@ def _failure(correlation: str, reason: str) -> Outcome:
     logger.warning(
         "Endowment evaluation failed correlation=%s reason=%s", correlation, reason
     )
-    return Outcome(status="TECHNICAL_ERROR")
+    result = Outcome(status="TECHNICAL_ERROR")
+    result._failure_code = reason
+    return result
 
 
 def _decode(body: bytes, status_code: int) -> Outcome:
@@ -73,8 +75,12 @@ async def evaluate(facts: dict, correlation: str) -> Outcome:
                 json={"schema_version": "1.0", "product_id": PRODUCT, "facts": facts},
             ) as response,
         ):
+            if response.status_code in {502, 503, 504}:
+                return _failure(correlation, "ENDOWMENT_TEMPORARY_OUTAGE")
+            if response.status_code in {401, 403}:
+                return _failure(correlation, "ENDOWMENT_CONFIGURATION")
             if response.status_code not in {200, 422}:
-                return _failure(correlation, "ENDOWMENT_UPSTREAM_FAILURE")
+                return _failure(correlation, "ENDOWMENT_INVALID_RESPONSE")
             content_type = (
                 response.headers.get("content-type", "")
                 .partition(";")[0]
@@ -93,7 +99,9 @@ async def evaluate(facts: dict, correlation: str) -> Outcome:
             return _decode(bytes(body), response.status_code)
     except (TimeoutError, httpx.TimeoutException):
         return _failure(correlation, "ENDOWMENT_TIMEOUT")
+    except httpx.NetworkError:
+        return _failure(correlation, "ENDOWMENT_TEMPORARY_OUTAGE")
     except httpx.HTTPError:
-        return _failure(correlation, "ENDOWMENT_UPSTREAM_FAILURE")
+        return _failure(correlation, "ENDOWMENT_INVALID_RESPONSE")
     except (ValueError, RecursionError):
         return _failure(correlation, "ENDOWMENT_INVALID_RESPONSE")

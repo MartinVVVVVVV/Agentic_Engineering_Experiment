@@ -82,7 +82,8 @@ def test_maps_approved_response_exactly(monkeypatch):
         ),
         (200, b"{}", "text/plain", "identity", "ENDOWMENT_INVALID_RESPONSE"),
         (200, b"{}", "application/json", "gzip", "ENDOWMENT_INVALID_RESPONSE"),
-        (403, b"{}", "application/json", "identity", "ENDOWMENT_UPSTREAM_FAILURE"),
+        (403, b"{}", "application/json", "identity", "ENDOWMENT_CONFIGURATION"),
+        (503, b"{}", "application/json", "identity", "ENDOWMENT_TEMPORARY_OUTAGE"),
     ],
 )
 def test_rejects_invalid_or_untrusted_response(

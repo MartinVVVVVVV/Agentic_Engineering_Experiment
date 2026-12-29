@@ -44,6 +44,7 @@ def database_url() -> Iterator[str]:
                 "004_create_product_session.sql",
                 "005_create_quote_revision.sql",
                 "006_create_quote_preference.sql",
+                "007_create_processing_recovery.sql",
             ):
                 conn.execute((migrations / name).read_text())
         yield url
@@ -747,3 +748,102 @@ def test_endowment_journey_with_real_mock_preserves_life(
 
     today = date(2028, 1, 1)
     assert request("GET", f"{endowment}/preference", owner).json()["current"] is None
+
+
+def test_scoped_processing_recovery_single_effect_and_stale_context(
+    sessions, monkeypatch, database_url
+):
+    from app import endowment_api
+    from app.endowment_contract import Outcome
+    from app.endowment_mock import FIXTURE_QUOTE
+
+    monkeypatch.setenv("ADVISOR_ENDOWMENT_API_ORIGIN", "http://127.0.0.1:8011")
+    monkeypatch.setenv("ADVISOR_RECOVERY_OPERATORS", '["owner","foreign"]')
+    monkeypatch.setattr(life_api, "utc_valuation_date", lambda: date(2026, 12, 29))
+    path, owner = workspace(sessions)
+    confirmation = {"mode": "prospect", "version": 1, "age": 35}
+    snapshot = request("POST", f"{path}/fact-confirmations", owner, json=confirmation)
+    opened = request(
+        "POST", f"{path}/product-sessions", owner, json={"product_id": "SYN_ENDOWMENT"}
+    )
+    quote = f"{path}/product-sessions/{opened.json()['id']}"
+    cases = f"{path}/processing-exceptions"
+    calls = []
+    fault = "ENDOWMENT_TEMPORARY_OUTAGE"
+
+    async def dependency(facts, correlation):
+        calls.append(correlation)
+        if fault:
+            result = Outcome(status="TECHNICAL_ERROR")
+            result._failure_code = fault
+            return result
+        return Outcome(status="QUOTED", quote=FIXTURE_QUOTE)
+
+    monkeypatch.setattr(endowment_api, "evaluate", dependency)
+
+    def evaluate(suffix=None):
+        return request(
+            "POST",
+            f"{quote}/evaluate",
+            owner,
+            json={
+                "request_id": str(suffix or uuid4()),
+                "snapshot_id": snapshot.json()["snapshot_id"],
+                "facts": {"monthly_contribution": "1000.00", "term_years": 5},
+            },
+        )
+
+    failed = evaluate()
+    assert failed.status_code == 503
+    failure_path = f"{cases}/{failed.headers['x-correlation-id']}"
+    info = request("GET", failure_path, owner)
+    assert info.json()["safe_code"] == "ENDOWMENT_TEMPORARY_OUTAGE"
+    assert "1000.00" not in info.text
+    assert request("GET", cases, key(sessions, "foreign")).status_code == 404
+    assert request("GET", cases, owner).json()["exceptions"][0]["state"] == "OPEN"
+
+    fault = None
+    with ThreadPoolExecutor(max_workers=2) as workers:
+        posts = list(
+            workers.map(
+                lambda _: request("POST", f"{failure_path}/retry", owner), range(2)
+            )
+        )
+    assert [response.status_code for response in posts] == [200, 200]
+    assert len(calls) == 2
+    done = request("GET", failure_path, owner).json()
+    assert done["state"] == "RESOLVED" and done["attempts"] == 1
+    revision = done["events"][-1]["result_revision_id"]
+    history = request("GET", f"{quote}/revisions", owner).json()["revisions"]
+    assert history[0]["id"] == revision
+    assert history[0]["outcome"]["quote"]["illustration"] == "60000.00"
+    assert len(history) == 1
+
+    fault = "ENDOWMENT_INVALID_RESPONSE"
+    invalid = evaluate()
+    invalid_path = f"{cases}/{invalid.headers['x-correlation-id']}"
+    assert request("POST", f"{invalid_path}/retry", owner).status_code == 409
+    manual = request("POST", f"{invalid_path}/resolve", owner).json()
+    assert manual["state"] == "RESOLVED"
+    assert [event["action"] for event in manual["events"]] == ["MANUALLY_RESOLVED"]
+
+    fault = "ENDOWMENT_TIMEOUT"
+    stale = evaluate()
+    stale_path = f"{cases}/{stale.headers['x-correlation-id']}"
+    assert (
+        request(
+            "POST",
+            f"{path}/fact-confirmations",
+            owner,
+            json=confirmation | {"version": 2, "age": 36},
+        ).status_code
+        == 201
+    )
+    assert request("POST", f"{stale_path}/retry", owner).status_code == 409
+    assert len(calls) == 4
+    assert request("GET", f"{quote}/revisions", owner).json()["revisions"] == history
+    with psycopg.connect(database_url) as conn:
+        assert conn.execute(
+            "SELECT replay IS NULL FROM processing_exception WHERE correlation_id = %s",
+            (done["correlation_id"],),
+        ).fetchone() == (True,)

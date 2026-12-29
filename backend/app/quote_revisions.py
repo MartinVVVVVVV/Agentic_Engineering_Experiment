@@ -10,7 +10,7 @@ from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 from starlette.responses import JSONResponse
 
-from app import life_api
+from app import life_api, recovery_store
 from app.endowment_contract import PRODUCT as ENDOWMENT_PRODUCT
 from app.life_eligibility import Status
 from app.workspace_repository import WorkspaceNotFound, _connect
@@ -173,6 +173,8 @@ def save_endowment(
     request_id: UUID,
     attempt: EndowmentAttempt,
     outcome: dict,
+    *,
+    recovery_case: UUID | None = None,
 ) -> dict:
     with _connect() as conn, conn.cursor(row_factory=dict_row) as cursor:
         _, snapshot = _scope(cursor, owner, workspace, session, lock=True)
@@ -182,7 +184,13 @@ def save_endowment(
         previous = _endowment_replay(
             cursor, session, key, attempt.facts, attempt.snapshot_version
         )
+        if recovery_case is not None:
+            recovery_store.require_claimed(cursor, workspace, recovery_case)
         if previous is not None:
+            if recovery_case is not None:
+                recovery_store.finish_linked(
+                    cursor, recovery_case, owner, _revision_id(cursor, session, key)
+                )
             return previous
         if _last_revision(cursor, session) != attempt.last_revision:
             raise EvaluationStale()
@@ -195,7 +203,18 @@ def save_endowment(
             attempt.facts,
             {**outcome, "provenance": ENDOWMENT_PROVENANCE},
         )
+        if recovery_case is not None:
+            recovery_store.finish_linked(
+                cursor, recovery_case, owner, _revision_id(cursor, session, key)
+            )
         return outcome
+
+
+def _revision_id(cursor, session: UUID, key: str) -> UUID:
+    return cursor.execute(
+        "SELECT id FROM quote_revision WHERE session_id = %s AND request_key = %s",
+        (session, key),
+    ).fetchone()["id"]
 
 
 def _evaluation_failed(correlation: str) -> JSONResponse:
