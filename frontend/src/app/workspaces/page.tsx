@@ -8,6 +8,7 @@ import {
 } from "./api";
 
 import { FactConfirmation } from "./fact-confirmation";
+import { LifeQuote } from "./life-quote";
 
 const notices: Record<string, string> = {
   saved: "Draft saved.",
@@ -110,6 +111,10 @@ export default async function Workspaces({
             <button type="submit">Save draft</button>
           </form>
           <FactConfirmation key={workspace.id} workspace={workspace} />
+          <LifeQuote
+            key={`life-${workspace.id}-${workspace.version}`}
+            workspace={workspace.id}
+          />
         </section>
       )}
     </main>

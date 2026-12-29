@@ -19,3 +19,5 @@ AE-14 traces REQ-013/014/016 and THR-003/007 to `backend/tests/features/life_rel
 AE-9 traces REQ-003/015/016 and THR-002/005/006 to `backend/tests/features/customer_http.feature` and `backend/tests/unit/test_customer_http.py`. The tests exercise a separately listening loopback Customer service, workload authentication, adviser grants, redacted diagnostics, missing and stale facts, and the upstream deadline.
 
 AE-19 traces REQ-015/021 to `backend/tests/features/endowment_http.feature` and `backend/tests/unit/test_endowment_http.py`. Loopback checks cover the approved fixed fixture, insufficient and invalid facts, workload access and injected upstream failures.
+
+AE-16 traces REQ-008/009/011/019 and INV-03/05/07 to `frontend/tests/features/life_quote.feature` and `frontend/tests/unit/life-quote.test.tsx`. The component and action cases cover typed controls, answer validation and unchanged answers, the scoped evaluation request, distinct non-priced feedback and exact source terms. The Chrome keyboard walkthrough and PostgreSQL session acceptance provide complementary evidence.
